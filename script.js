@@ -452,8 +452,31 @@
       }
       const unmetWithdrawal = Math.max(0, remainingWithdrawal);
 
-      const endPortfolio = startPortfolio + addPortfolio + portfolioGrowth - portfolioWithdraw;
-      const endEPF = startEPF + addEPF + epfGrowth - epfWithdraw;
+      let endPortfolio = startPortfolio + addPortfolio + portfolioGrowth - portfolioWithdraw;
+      let endEPF = startEPF + addEPF + epfGrowth - epfWithdraw;
+
+      // If withdrawal/cash available is insufficient to pay debt during retirement, deduct shortfall from principal.
+      // During working years, debt payments are assumed to be covered by income/cashflow (already reflected in inputs).
+      let debtPaidFromWithdrawal = 0;
+      let debtShortfallFromPortfolio = 0;
+      let debtShortfallFromEPF = 0;
+      let unmetDebtPayment = 0;
+      if (!isWorking && !isStartYear) {
+        debtPaidFromWithdrawal = Math.min(withdrawal, debtPayment);
+        let debtShortfall = Math.max(0, debtPayment - debtPaidFromWithdrawal);
+        debtShortfallFromPortfolio = Math.min(Math.max(0, endPortfolio), debtShortfall);
+        endPortfolio -= debtShortfallFromPortfolio;
+        debtShortfall -= debtShortfallFromPortfolio;
+        if (debtShortfall > 0 && epfUnlocked) {
+          debtShortfallFromEPF = Math.min(Math.max(0, endEPF), debtShortfall);
+          endEPF -= debtShortfallFromEPF;
+          debtShortfall -= debtShortfallFromEPF;
+        }
+        unmetDebtPayment = Math.max(0, debtShortfall);
+      } else {
+        debtPaidFromWithdrawal = Math.min(withdrawal, debtPayment);
+      }
+
       const endDebt = debtEnd;
 
       const netWorth = endPortfolio + endEPF - endDebt;
@@ -487,6 +510,10 @@
         portfolioWithdraw,
         epfWithdraw,
         unmetWithdrawal,
+        debtPaidFromWithdrawal,
+        debtShortfallFromPortfolio,
+        debtShortfallFromEPF,
+        unmetDebtPayment,
         portfolioNetChange,
         endPortfolio,
         endEPF,
@@ -747,8 +774,8 @@
       );
       const epfEndTip = tipAttrs(
         'EPF (end)',
-        r.epfUnlocked ? 'End EPF after contribution, growth, and any EPF withdrawal.' : 'End EPF after contribution and growth. EPF is locked (no withdrawal) before age 60.',
-        `${rm(r.startEPF)} + ${rm(r.addEPF)} + ${rm(r.epfGrowth)} − ${rm(r.epfWithdraw)} = ${rm(r.endEPF)}${realNote(r.index)}`
+        r.epfUnlocked ? 'End EPF after contribution, growth, withdrawal, and any debt-payment shortfall (if unlocked).' : 'End EPF after contribution and growth. EPF is locked (no withdrawal) before age 60.',
+        `${rm(r.startEPF)} + ${rm(r.addEPF)} + ${rm(r.epfGrowth)} − ${rm(r.epfWithdraw)} (withdrawal)${r.epfUnlocked ? ` − ${rm(r.debtShortfallFromEPF)} (debt shortfall)` : ''} = ${rm(r.endEPF)}${realNote(r.index)}`
       );
       const portContribTip = tipAttrs(
         'Portfolio contribution',
@@ -762,8 +789,12 @@
       );
       const portEndTip = tipAttrs(
         'Portfolio (end)',
-        'End portfolio after contribution, growth, and withdrawal taken from portfolio.',
-        `${rm(r.startPortfolio)} + ${rm(r.addPortfolio)} + ${rm(r.portfolioGrowth)} − ${rm(r.portfolioWithdraw)} = ${rm(r.endPortfolio)}${realNote(r.index)}`
+        r.isWorking || r.isStartYear
+          ? 'End portfolio after contribution, growth, and withdrawal. (During working years, debt payments are assumed covered by income/cashflow.)'
+          : 'End portfolio after contribution, growth, withdrawal, and any debt-payment shortfall deducted from principal.',
+        (r.isWorking || r.isStartYear)
+          ? `${rm(r.startPortfolio)} + ${rm(r.addPortfolio)} + ${rm(r.portfolioGrowth)} − ${rm(r.portfolioWithdraw)} = ${rm(r.endPortfolio)}${realNote(r.index)}`
+          : `${rm(r.startPortfolio)} + ${rm(r.addPortfolio)} + ${rm(r.portfolioGrowth)} − ${rm(r.portfolioWithdraw)} (withdrawal) − ${rm(r.debtShortfallFromPortfolio)} (debt shortfall) = ${rm(r.endPortfolio)}${realNote(r.index)}`
       );
       const combinedEndTip = tipAttrs(
         'Combined P+EPF (end)',

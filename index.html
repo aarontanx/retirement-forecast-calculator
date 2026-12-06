@@ -86,7 +86,7 @@
                 <input type="number" id="currentEPF" min="0" step="1000" value="150000">
               </label>
             </div>
-            <p class="field-hint">Portfolio = cash + investments you can use for spending (EPF is tracked separately).</p>
+            <p class="field-hint">Portfolio = cash + investments you can use for spending (EPF is tracked separately). During working years, debt payments are assumed to be covered by income/cashflow and are not deducted from this portfolio.</p>
           </div>
 
           <!-- Debt -->
@@ -120,7 +120,7 @@
                 <input type="number" id="epfGrowthRate" min="0" max="15" step="0.1" value="5">
               </label>
             </div>
-            <p class="field-hint">Contributions stop at the year you stop working.</p>
+            <p class="field-hint">Contributions stop at the year you stop working. During working years, debt payments are assumed to be covered by income/cashflow (already reflected in your inputs).</p>
           </div>
 
           <!-- Withdrawal & target -->
