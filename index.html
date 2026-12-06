@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Retirement Forecast Calculator</title>
+  <meta name="description" content="Simple retirement forecast calculator for Malaysia. Estimate your net worth, EPF, withdrawals, and how much longer you need to work.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="page-bg" aria-hidden="true">
+    <span class="orb orb-a"></span>
+    <span class="orb orb-b"></span>
+  </div>
+
+  <div class="app">
+    <header class="site-header">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" width="22" height="22">
+            <path d="M3 17l5-5 4 4 7-8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M14 8h5v5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div>
+          <p class="eyebrow">Personal finance planner</p>
+          <h1>Retirement Forecast</h1>
+        </div>
+      </div>
+      <p class="header-lead">Estimate your financial path, see how long your money lasts, and find out how much longer you may need to work. <span class="muted">All calculations run in your browser.</span></p>
+    </header>
+
+    <main class="layout">
+      <!-- INPUTS -->
+      <section class="panel inputs-panel">
+        <div class="panel-head">
+          <div>
+            <p class="panel-kicker">Inputs</p>
+            <h2>Your numbers</h2>
+          </div>
+          <button type="button" class="btn-ghost" id="resetBtn" title="Reset to example values">Reset example</button>
+        </div>
+
+        <div class="input-groups">
+          <!-- Timeline -->
+          <div class="input-group">
+            <h3 class="group-title"><span class="group-dot"></span>Timeline</h3>
+            <div class="field-grid">
+              <label class="field">
+                <span>Current age</span>
+                <input type="number" id="currentAge" min="18" max="80" value="30">
+              </label>
+              <label class="field">
+                <span>Current year</span>
+                <input type="number" id="currentYear" min="2020" max="2100" value="2026">
+              </label>
+              <label class="field">
+                <span>Retirement age</span>
+                <input type="number" id="retireAge" min="30" max="80" value="55">
+              </label>
+              <label class="field">
+                <span>Stop working (year)</span>
+                <input type="number" id="retireYear" min="2020" max="2150" value="2051">
+              </label>
+              <label class="field">
+                <span>Plan until age</span>
+                <input type="number" id="planUntilAge" min="50" max="110" value="90">
+              </label>
+            </div>
+            <p class="field-hint" id="yearsToRetireHint"></p>
+          </div>
+
+          <!-- Assets -->
+          <div class="input-group">
+            <h3 class="group-title"><span class="group-dot dot-teal"></span>Assets &amp; EPF</h3>
+            <div class="field-grid">
+              <label class="field">
+                <span>Current investment <small>(RM)</small></span>
+                <input type="number" id="currentInvestment" min="0" step="1000" value="100000">
+              </label>
+              <label class="field">
+                <span>Current cash <small>(RM)</small></span>
+                <input type="number" id="currentCash" min="0" step="1000" value="30000">
+              </label>
+              <label class="field">
+                <span>Current EPF <small>(RM)</small></span>
+                <input type="number" id="currentEPF" min="0" step="1000" value="150000">
+              </label>
+            </div>
+          </div>
+
+          <!-- Debt -->
+          <div class="input-group">
+            <h3 class="group-title"><span class="group-dot dot-rose"></span>Debt</h3>
+            <div class="field-grid">
+              <label class="field">
+                <span>Current debt <small>(RM)</small></span>
+                <input type="number" id="currentDebt" min="0" step="1000" value="200000">
+              </label>
+              <label class="field">
+                <span>Debt type</span>
+                <select id="debtMode">
+                  <option value="monthly" selected>Monthly instalment</option>
+                  <option value="total">Total debt (amortized)</option>
+                </select>
+              </label>
+              <label class="field" id="monthlyInstalmentField">
+                <span>Monthly instalment <small>(RM)</small></span>
+                <input type="number" id="monthlyInstalment" min="0" step="100" value="1800">
+              </label>
+              <label class="field hidden" id="debtInterestField">
+                <span>Debt interest rate <small>(% p.a.)</small></span>
+                <input type="number" id="debtInterestRate" min="0" max="30" step="0.1" value="4.5">
+              </label>
+              <label class="field">
+                <span>Debt end year</span>
+                <input type="number" id="debtEndYear" min="2020" max="2150" value="2040">
+              </label>
+            </div>
+            <p class="field-hint" id="debtHint"></p>
+          </div>
+
+          <!-- Contributions & Growth -->
+          <div class="input-group">
+            <h3 class="group-title"><span class="group-dot dot-amber"></span>Contributions &amp; growth</h3>
+            <div class="field-grid">
+              <label class="field">
+                <span>Annual addition to investment <small>(RM)</small></span>
+                <input type="number" id="annualInvestmentAdd" min="0" step="500" value="24000">
+              </label>
+              <label class="field">
+                <span>Annual addition to EPF <small>(RM)</small></span>
+                <input type="number" id="annualEPFAdd" min="0" step="500" value="12000">
+              </label>
+              <label class="field">
+                <span>Investment growth rate <small>(% p.a.)</small></span>
+                <input type="number" id="investmentGrowthRate" min="-20" max="30" step="0.1" value="6">
+              </label>
+              <label class="field">
+                <span>EPF growth rate <small>(% p.a.)</small></span>
+                <input type="number" id="epfGrowthRate" min="0" max="15" step="0.1" value="5">
+              </label>
+              <label class="field">
+                <span>Cash interest rate <small>(% p.a.)</small></span>
+                <input type="number" id="cashInterestRate" min="0" max="15" step="0.1" value="1">
+              </label>
+            </div>
+            <p class="field-hint">Contributions stop at the year you stop working.</p>
+          </div>
+
+          <!-- Withdrawal & target -->
+          <div class="input-group">
+            <h3 class="group-title"><span class="group-dot dot-violet"></span>Withdrawal &amp; target</h3>
+            <div class="field-grid">
+              <label class="field">
+                <span>Annual withdrawal rate <small>(% of pool)</small></span>
+                <input type="number" id="withdrawalRate" min="0" max="30" step="0.1" value="4">
+              </label>
+              <label class="field">
+                <span>Withdrawal applies</span>
+                <select id="withdrawalTiming">
+                  <option value="afterRetirement" selected>After retirement only</option>
+                  <option value="everyYear">Every year</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Target spending <small>(RM / month)</small></span>
+                <input type="number" id="targetSpendingMonthly" min="0" step="100" value="4000">
+              </label>
+              <label class="field field-toggle">
+                <span>Inflation adjustment</span>
+                <div class="toggle-row">
+                  <button type="button" class="toggle" id="inflationToggle" role="switch" aria-checked="false" aria-label="Toggle inflation adjustment">
+                    <span class="toggle-thumb"></span>
+                  </button>
+                  <span class="toggle-label" id="inflationToggleLabel">Off</span>
+                </div>
+              </label>
+              <label class="field" id="inflationRateField">
+                <span>Inflation rate <small>(% p.a.)</small></span>
+                <input type="number" id="inflationRate" min="0" max="15" step="0.1" value="3">
+              </label>
+            </div>
+            <p class="field-hint">Withdrawal pool = investment + cash − debt (before 60). From age 60 onward, EPF is included.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- RESULTS -->
+      <section class="results-panel">
+        <div class="panel-head results-head">
+          <div>
+            <p class="panel-kicker">Forecast</p>
+            <h2>Your outlook</h2>
+          </div>
+          <div class="display-toggle">
+            <span class="display-toggle-label">Values:</span>
+            <div class="segmented" role="radiogroup" aria-label="Display values">
+              <button type="button" class="segmented-btn active" data-display="nominal" role="radio" aria-checked="true">Nominal</button>
+              <button type="button" class="segmented-btn" data-display="real" role="radio" aria-checked="false">Today's RM</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Summary cards -->
+        <div class="summary-grid" id="summaryGrid">
+          <article class="summary-card card-accent">
+            <p class="card-label">Years to retirement</p>
+            <p class="card-value" id="sumYearsToRetire">—</p>
+            <p class="card-note" id="sumRetireNote">—</p>
+          </article>
+          <article class="summary-card">
+            <p class="card-label">Net worth today</p>
+            <p class="card-value" id="sumNetWorthNow">—</p>
+            <p class="card-note" id="sumAccessibleNow">—</p>
+          </article>
+          <article class="summary-card">
+            <p class="card-label">Projected at retirement</p>
+            <p class="card-value" id="sumNetWorthRetire">—</p>
+            <p class="card-note" id="sumAccessibleRetire">—</p>
+          </article>
+          <article class="summary-card">
+            <p class="card-label">Can spend / month</p>
+            <p class="card-value" id="sumMonthlySpend">—</p>
+            <p class="card-note" id="sumDailySpend">—</p>
+          </article>
+          <article class="summary-card">
+            <p class="card-label">Principal spread / month</p>
+            <p class="card-value" id="sumPrincipalMonthly">—</p>
+            <p class="card-note" id="sumPrincipalDaily">—</p>
+          </article>
+          <article class="summary-card" id="cardSustainability">
+            <p class="card-label">Money lasts until</p>
+            <p class="card-value" id="sumLastsUntil">—</p>
+            <p class="card-note" id="sumSustainNote">—</p>
+          </article>
+        </div>
+
+        <!-- Readiness banner -->
+        <div class="readiness" id="readinessBanner">
+          <div class="readiness-icon" id="readinessIcon" aria-hidden="true"></div>
+          <div class="readiness-body">
+            <p class="readiness-title" id="readinessTitle">Checking your plan…</p>
+            <p class="readiness-text" id="readinessText"></p>
+          </div>
+        </div>
+
+        <!-- Chart -->
+        <div class="chart-card">
+          <div class="chart-head">
+            <div>
+              <h3>Projection over time</h3>
+              <p class="chart-sub">How your balances change year by year</p>
+            </div>
+            <div class="chart-legend" id="chartLegend">
+              <button type="button" class="legend-item active" data-series="netWorth"><span class="swatch swatch-net"></span>Net worth</button>
+              <button type="button" class="legend-item active" data-series="investment"><span class="swatch swatch-inv"></span>Investment</button>
+              <button type="button" class="legend-item active" data-series="epf"><span class="swatch swatch-epf"></span>EPF</button>
+              <button type="button" class="legend-item active" data-series="cash"><span class="swatch swatch-cash"></span>Cash</button>
+              <button type="button" class="legend-item active" data-series="debt"><span class="swatch swatch-debt"></span>Debt</button>
+            </div>
+          </div>
+          <div class="chart-wrap" id="chartWrap">
+            <svg id="chart" viewBox="0 0 960 360" preserveAspectRatio="none" role="img" aria-label="Line chart showing projected financial balances over time"></svg>
+          </div>
+          <p class="chart-empty hidden" id="chartEmpty">Add your numbers to see the projection chart.</p>
+        </div>
+
+        <!-- Table -->
+        <div class="table-card">
+          <div class="table-head">
+            <div>
+              <h3>Year-by-year breakdown</h3>
+              <p class="chart-sub">All values in RM. EPF is shown separately and treated as locked until age 60.</p>
+            </div>
+            <button type="button" class="btn-ghost" id="toggleTableBtn" aria-expanded="true" aria-controls="tableWrap">Collapse</button>
+          </div>
+          <div class="table-wrap" id="tableWrap">
+            <table class="forecast-table" id="forecastTable">
+              <thead>
+                <tr>
+                  <th>Year</th>
+                  <th>Age</th>
+                  <th>Phase</th>
+                  <th class="num">Cash</th>
+                  <th class="num">Investment</th>
+                  <th class="num">Inv. growth</th>
+                  <th class="num">Withdrawal</th>
+                  <th class="num">Inv. net change</th>
+                  <th class="num">Debt</th>
+                  <th class="num">EPF</th>
+                  <th class="num">EPF growth</th>
+                  <th class="num">Net worth</th>
+                  <th class="num">Spend / day</th>
+                </tr>
+              </thead>
+              <tbody id="forecastBody">
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <p class="disclaimer">
+          <strong>Assumptions &amp; disclaimer:</strong> This is a simplified estimate for planning only, not financial advice. Returns are assumed constant each year, contributions are added annually while working, and withdrawals are calculated from the start-of-year accessible pool (investment + cash − debt; EPF included from age 60). Actual results will vary with market returns, EPF rules, taxes, fees, and personal circumstances.
+        </p>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>Retirement Forecast Calculator &middot; Runs locally in your browser &middot; No data is sent anywhere.</p>
+    </footer>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
