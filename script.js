@@ -25,25 +25,22 @@
     currentYear: new Date().getFullYear(),
     retireAge: 55,
     planUntilAge: 90,
-    currentInvestment: 100000,
-    currentCash: 30000,
+    currentPortfolio: 130000,
     currentEPF: 150000,
-    currentDebt: 200000,
-    debtMode: 'monthly',
-    monthlyInstalment: 1800,
-    debtInterestRate: 4.5,
-    debtEndYear: 2040,
-    annualInvestmentAdd: 24000,
+    annualPortfolioAdd: 24000,
     annualEPFAdd: 12000,
-    investmentGrowthRate: 6,
+    portfolioGrowthRate: 6,
     epfGrowthRate: 5,
-    cashInterestRate: 1,
     withdrawalRate: 4,
     withdrawalTiming: 'afterRetirement',
     targetSpendingMonthly: 4000,
     inflationEnabled: false,
     inflationRate: 3,
-    displayMode: 'nominal'
+    displayMode: 'nominal',
+    debts: [
+      { name: 'Home loan', mode: 'monthly', balance: 200000, monthlyInstalment: 1800, interestRate: 4.5, endYear: 2040 },
+      { name: 'Car loan', mode: 'monthly', balance: 35000, monthlyInstalment: 900, interestRate: 3.5, endYear: 2029 }
+    ]
   };
 
   // --------------------------------------------------
@@ -56,19 +53,12 @@
     retireAge: $('retireAge'),
     retireYear: $('retireYear'),
     planUntilAge: $('planUntilAge'),
-    currentInvestment: $('currentInvestment'),
-    currentCash: $('currentCash'),
+    currentPortfolio: $('currentPortfolio'),
     currentEPF: $('currentEPF'),
-    currentDebt: $('currentDebt'),
-    debtMode: $('debtMode'),
-    monthlyInstalment: $('monthlyInstalment'),
-    debtInterestRate: $('debtInterestRate'),
-    debtEndYear: $('debtEndYear'),
-    annualInvestmentAdd: $('annualInvestmentAdd'),
+    annualPortfolioAdd: $('annualPortfolioAdd'),
     annualEPFAdd: $('annualEPFAdd'),
-    investmentGrowthRate: $('investmentGrowthRate'),
+    portfolioGrowthRate: $('portfolioGrowthRate'),
     epfGrowthRate: $('epfGrowthRate'),
-    cashInterestRate: $('cashInterestRate'),
     withdrawalRate: $('withdrawalRate'),
     withdrawalTiming: $('withdrawalTiming'),
     targetSpendingMonthly: $('targetSpendingMonthly'),
@@ -78,8 +68,8 @@
   const ui = {
     yearsToRetireHint: $('yearsToRetireHint'),
     debtHint: $('debtHint'),
-    monthlyInstalmentField: $('monthlyInstalmentField'),
-    debtInterestField: $('debtInterestField'),
+    debtsList: $('debtsList'),
+    addDebtBtn: $('addDebtBtn'),
     inflationToggle: $('inflationToggle'),
     inflationToggleLabel: $('inflationToggleLabel'),
     inflationRateField: $('inflationRateField'),
@@ -115,11 +105,13 @@
   let displayMode = DEFAULTS.displayMode; // 'nominal' | 'real'
   let activeSeries = {
     netWorth: true,
-    investment: true,
+    portfolio: true,
     epf: true,
-    cash: true,
     debt: true
   };
+  let debtIdCounter = 1;
+  let debts = [];
+  let lastChartMeta = null;
 
   // --------------------------------------------------
   // Utilities
@@ -164,6 +156,118 @@
   }
 
   // --------------------------------------------------
+  // Debts
+  // --------------------------------------------------
+  function makeDefaultDebts() {
+    const year = new Date().getFullYear();
+    return [
+      { id: debtIdCounter++, name: 'Home loan', mode: 'monthly', balance: 200000, monthlyInstalment: 1800, interestRate: 4.5, endYear: Math.max(year + 1, 2040) },
+      { id: debtIdCounter++, name: 'Car loan', mode: 'monthly', balance: 35000, monthlyInstalment: 900, interestRate: 3.5, endYear: Math.max(year + 1, 2029) }
+    ];
+  }
+
+  function createDebt(overrides) {
+    return Object.assign({
+      id: debtIdCounter++,
+      name: 'New debt',
+      mode: 'monthly',
+      balance: 0,
+      monthlyInstalment: 0,
+      interestRate: 4.0,
+      endYear: new Date().getFullYear() + 5
+    }, overrides || {});
+  }
+
+  function totalDebtAmount(list) {
+    return (list || debts).reduce((sum, d) => sum + Math.max(0, Number(d.balance) || 0), 0);
+  }
+
+  function renderDebts() {
+    if (!debts.length) {
+      ui.debtsList.innerHTML = '<div class="debts-empty">No debts added. Click “+ Add debt” to include a loan or instalment.</div>';
+      return;
+    }
+
+    ui.debtsList.innerHTML = debts.map((d, idx) => {
+      const monthlySelected = d.mode === 'monthly' ? 'selected' : '';
+      const totalSelected = d.mode === 'total' ? 'selected' : '';
+      const showMonthly = d.mode === 'monthly';
+      return `
+        <div class="debt-card" data-debt-id="${d.id}">
+          <div class="debt-card-head">
+            <p class="debt-card-title"><span class="debt-card-index">${idx + 1}</span> <span>${escapeHtml(d.name || 'Debt ' + (idx + 1))}</span></p>
+            <button type="button" class="btn-remove" data-remove-debt="${d.id}" aria-label="Remove debt ${idx + 1}">Remove</button>
+          </div>
+          <div class="field-grid">
+            <label class="field">
+              <span>Name</span>
+              <input type="text" data-debt-field="name" data-debt-id="${d.id}" value="${escapeHtml(d.name || '')}" placeholder="e.g. Home loan">
+            </label>
+            <label class="field">
+              <span>Debt type</span>
+              <select data-debt-field="mode" data-debt-id="${d.id}">
+                <option value="monthly" ${monthlySelected}>Monthly instalment</option>
+                <option value="total" ${totalSelected}>Total debt (amortized)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Current balance <small>(RM)</small></span>
+              <input type="number" min="0" step="1000" data-debt-field="balance" data-debt-id="${d.id}" value="${Number(d.balance) || 0}">
+            </label>
+            <label class="field">
+              <span>End year</span>
+              <input type="number" min="2020" max="2150" step="1" data-debt-field="endYear" data-debt-id="${d.id}" value="${Number(d.endYear) || new Date().getFullYear()}">
+            </label>
+            <label class="field ${showMonthly ? '' : 'hidden'}" data-monthly-wrap="${d.id}">
+              <span>Monthly instalment <small>(RM)</small></span>
+              <input type="number" min="0" step="100" data-debt-field="monthlyInstalment" data-debt-id="${d.id}" value="${Number(d.monthlyInstalment) || 0}">
+            </label>
+            <label class="field ${showMonthly ? 'hidden' : ''}" data-interest-wrap="${d.id}">
+              <span>Interest rate <small>(% p.a.)</small></span>
+              <input type="number" min="0" max="30" step="0.1" data-debt-field="interestRate" data-debt-id="${d.id}" value="${Number(d.interestRate) || 0}">
+            </label>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function readDebtFromElement(id) {
+    const d = debts.find(x => x.id === id);
+    if (!d) return;
+    const card = ui.debtsList.querySelector(`[data-debt-id="${id}"]`);
+    if (!card) return;
+    const get = (field) => card.querySelector(`[data-debt-field="${field}"][data-debt-id="${id}"]`);
+    const nameEl = get('name');
+    const modeEl = get('mode');
+    const balEl = get('balance');
+    const endEl = get('endYear');
+    const instEl = get('monthlyInstalment');
+    const rateEl = get('interestRate');
+    d.name = nameEl ? nameEl.value.trim() : d.name;
+    d.mode = modeEl && modeEl.value === 'total' ? 'total' : 'monthly';
+    d.balance = balEl ? Math.max(0, parseFloat(balEl.value) || 0) : d.balance;
+    d.endYear = endEl ? Math.round(parseFloat(endEl.value) || d.endYear) : d.endYear;
+    d.monthlyInstalment = instEl ? Math.max(0, parseFloat(instEl.value) || 0) : d.monthlyInstalment;
+    d.interestRate = rateEl ? Math.max(0, parseFloat(rateEl.value) || 0) : d.interestRate;
+  }
+
+  function syncDebtCardVisibility(id) {
+    const d = debts.find(x => x.id === id);
+    if (!d) return;
+    const monthlyWrap = ui.debtsList.querySelector(`[data-monthly-wrap="${id}"]`);
+    const interestWrap = ui.debtsList.querySelector(`[data-interest-wrap="${id}"]`);
+    if (monthlyWrap) monthlyWrap.classList.toggle('hidden', d.mode !== 'monthly');
+    if (interestWrap) interestWrap.classList.toggle('hidden', d.mode !== 'total');
+    // Update title
+    const card = ui.debtsList.querySelector(`.debt-card[data-debt-id="${id}"]`);
+    if (card) {
+      const titleSpan = card.querySelector('.debt-card-title span:last-child');
+      if (titleSpan) titleSpan.textContent = d.name || 'Debt';
+    }
+  }
+
+  // --------------------------------------------------
   // Read state
   // --------------------------------------------------
   function readState() {
@@ -171,26 +275,31 @@
     const currentYear = clamp(Math.round(num(inputs.currentYear)), 1900, 2200);
     const retireAge = clamp(Math.round(num(inputs.retireAge)), currentAge, 100);
     const planUntilAge = clamp(Math.round(num(inputs.planUntilAge)), retireAge, 120);
-    const debtMode = inputs.debtMode.value === 'total' ? 'total' : 'monthly';
+    // Refresh debts from DOM
+    debts.forEach(d => readDebtFromElement(d.id));
+    const debtsSnapshot = debts.map(d => ({
+      id: d.id,
+      name: d.name || 'Debt',
+      mode: d.mode === 'total' ? 'total' : 'monthly',
+      balance: Math.max(0, Number(d.balance) || 0),
+      monthlyInstalment: Math.max(0, Number(d.monthlyInstalment) || 0),
+      interestRate: clamp(Number(d.interestRate) || 0, 0, 100) / 100,
+      endYear: Math.round(Number(d.endYear) || currentYear)
+    }));
     return {
       currentAge,
       currentYear,
       retireAge,
       retireYear: currentYear + (retireAge - currentAge),
       planUntilAge,
-      currentInvestment: Math.max(0, num(inputs.currentInvestment)),
-      currentCash: Math.max(0, num(inputs.currentCash)),
+      currentPortfolio: Math.max(0, num(inputs.currentPortfolio)),
       currentEPF: Math.max(0, num(inputs.currentEPF)),
-      currentDebt: Math.max(0, num(inputs.currentDebt)),
-      debtMode,
-      monthlyInstalment: Math.max(0, num(inputs.monthlyInstalment)),
-      debtInterestRate: clamp(num(inputs.debtInterestRate), 0, 100) / 100,
-      debtEndYear: Math.round(num(inputs.debtEndYear)),
-      annualInvestmentAdd: Math.max(0, num(inputs.annualInvestmentAdd)),
+      debts: debtsSnapshot,
+      currentDebt: debtsSnapshot.reduce((s, d) => s + d.balance, 0),
+      annualPortfolioAdd: Math.max(0, num(inputs.annualPortfolioAdd)),
       annualEPFAdd: Math.max(0, num(inputs.annualEPFAdd)),
-      investmentGrowthRate: num(inputs.investmentGrowthRate) / 100,
+      portfolioGrowthRate: num(inputs.portfolioGrowthRate) / 100,
       epfGrowthRate: num(inputs.epfGrowthRate) / 100,
-      cashInterestRate: num(inputs.cashInterestRate) / 100,
       withdrawalRate: clamp(num(inputs.withdrawalRate), 0, 100) / 100,
       withdrawalTiming: inputs.withdrawalTiming.value === 'everyYear' ? 'everyYear' : 'afterRetirement',
       targetSpendingMonthly: Math.max(0, num(inputs.targetSpendingMonthly)),
@@ -212,45 +321,44 @@
     return payment;
   }
 
-  function debtPaymentForYear(state, startDebt, year) {
+  function debtPaymentForYearSingle(debt, startDebt, year) {
     if (startDebt <= 0) return { payment: 0, interest: 0, endDebt: 0 };
 
-    if (state.debtMode === 'monthly') {
-      // Fixed instalment, no interest model (as confirmed).
-      if (year > state.debtEndYear) {
+    if (debt.mode === 'monthly') {
+      // Fixed instalment, no interest model.
+      if (year > debt.endYear) {
         return { payment: 0, interest: 0, endDebt: startDebt };
       }
-      const annual = state.monthlyInstalment * 12;
+      const annual = debt.monthlyInstalment * 12;
       const payment = Math.min(startDebt, annual);
       return { payment, interest: 0, endDebt: Math.max(0, startDebt - payment) };
     }
 
     // Total debt mode: amortized with interest.
-    const yearsRemaining = state.debtEndYear - year + 1;
+    const yearsRemaining = debt.endYear - year + 1;
     if (yearsRemaining <= 0) {
-      // Past end year: just carry balance with interest (or pay off). We'll pay off with interest.
-      const interest = startDebt * state.debtInterestRate;
+      const interest = startDebt * debt.interestRate;
       return { payment: startDebt + interest, interest, endDebt: 0 };
     }
-    // Recompute payment based on remaining term from current balance for stability.
-    const annualPayment = computeAmortizedAnnualPayment(startDebt, state.debtInterestRate, yearsRemaining);
-    const interest = startDebt * state.debtInterestRate;
+    const annualPayment = computeAmortizedAnnualPayment(startDebt, debt.interestRate, yearsRemaining);
+    const interest = startDebt * debt.interestRate;
     const payment = Math.min(startDebt + interest, annualPayment);
     const endDebt = Math.max(0, startDebt + interest - payment);
     return { payment, interest, endDebt };
   }
 
   function describeDebt(state) {
-    if (state.currentDebt <= 0) return 'No debt.';
-    if (state.debtMode === 'monthly') {
-      const annual = state.monthlyInstalment * 12;
-      const years = Math.max(0, state.debtEndYear - state.currentYear + 1);
-      const total = annual * Math.max(0, state.debtEndYear - state.currentYear + 1);
-      return `Monthly mode: ${fmtRM(state.monthlyInstalment)}/month (${fmtRM(annual)}/year) until ${state.debtEndYear}.`;
-    }
-    const yearsRemaining = Math.max(1, state.debtEndYear - state.currentYear + 1);
-    const payment = computeAmortizedAnnualPayment(state.currentDebt, state.debtInterestRate, yearsRemaining);
-    return `Total debt mode: estimated ${fmtRM(payment)}/year to clear by ${state.debtEndYear} at ${(state.debtInterestRate * 100).toFixed(2)}% p.a.`;
+    if (!state.debts.length || state.currentDebt <= 0) return 'No debt.';
+    const parts = state.debts.filter(d => d.balance > 0).map(d => {
+      const name = d.name || 'Debt';
+      if (d.mode === 'monthly') {
+        return `${name}: ${fmtRM(d.monthlyInstalment)}/month until ${d.endYear}`;
+      }
+      const yearsRemaining = Math.max(1, d.endYear - state.currentYear + 1);
+      const payment = computeAmortizedAnnualPayment(d.balance, d.interestRate, yearsRemaining);
+      return `${name}: ~${fmtRM(payment)}/year at ${(d.interestRate * 100).toFixed(2)}% until ${d.endYear}`;
+    });
+    return parts.join(' · ');
   }
 
   // --------------------------------------------------
@@ -264,10 +372,9 @@
     }, options || {});
 
     const rows = [];
-    let cash = state.currentCash;
-    let investment = state.currentInvestment;
-    let debt = state.currentDebt;
+    let portfolio = state.currentPortfolio;
     let epf = state.currentEPF;
+    let debtBalances = (state.debts && state.debts.length ? state.debts : []).map(d => Math.max(0, Number(d.balance) || 0));
     let depletedAge = null;
 
     const totalYears = state.planUntilAge - state.currentAge;
@@ -281,27 +388,32 @@
       const phase = !isWorking ? (epfUnlocked ? 'Retired (EPF unlocked)' : 'Retired') : 'Working';
       const phaseShort = !isWorking ? (epfUnlocked ? 'Retired + EPF' : 'Retired') : 'Working';
 
-      const startCash = cash;
-      const startInv = investment;
-      const startDebt = debt;
+      const startPortfolio = portfolio;
       const startEPF = epf;
+      const startDebt = debtBalances.reduce((s, b) => s + b, 0);
 
       // Contributions (working only)
-      const addInv = isWorking ? state.annualInvestmentAdd : 0;
+      const addPortfolio = isWorking ? state.annualPortfolioAdd : 0;
       const addEPF = isWorking ? state.annualEPFAdd : 0;
 
       // Growth on (start + contributions)
-      const cashGrowth = startCash * state.cashInterestRate;
-      const invGrowth = (startInv + addInv) * state.investmentGrowthRate;
+      const portfolioGrowth = (startPortfolio + addPortfolio) * state.portfolioGrowthRate;
       const epfGrowth = (startEPF + addEPF) * state.epfGrowthRate;
 
-      // Debt
-      const debtInfo = debtPaymentForYear(state, startDebt, year);
-      const debtPayment = debtInfo.payment;
-      const debtEnd = debtInfo.endDebt;
+      // Debt (per debt, supports different end years)
+      let debtPayment = 0;
+      let debtInterest = 0;
+      const nextDebtBalances = debtBalances.map((bal, idx) => {
+        const debtDef = state.debts[idx] || { mode: 'monthly', monthlyInstalment: 0, interestRate: 0, endYear: year - 1 };
+        const info = debtPaymentForYearSingle(debtDef, bal, year);
+        debtPayment += info.payment;
+        debtInterest += info.interest;
+        return info.endDebt;
+      });
+      const debtEnd = nextDebtBalances.reduce((s, b) => s + b, 0);
 
       // Withdrawal base = start-of-year accessible pool
-      let accessiblePoolStart = startInv + startCash - startDebt;
+      let accessiblePoolStart = startPortfolio - startDebt;
       if (epfUnlocked) accessiblePoolStart += startEPF;
       accessiblePoolStart = Math.max(0, accessiblePoolStart);
 
@@ -321,27 +433,27 @@
         withdrawal = shouldWithdraw ? (accessiblePoolStart * state.withdrawalRate) : 0;
       }
 
-      // Apply withdrawal: cash -> investment -> EPF (only if unlocked)
+      // Apply withdrawal: portfolio first, then EPF only after unlock
       let remainingWithdrawal = withdrawal;
-      let cashWithdraw = Math.min(Math.max(0, startCash + cashGrowth), remainingWithdrawal);
-      remainingWithdrawal -= cashWithdraw;
-      let invWithdraw = Math.min(Math.max(0, startInv + addInv + invGrowth), remainingWithdrawal);
-      remainingWithdrawal -= invWithdraw;
+      const availPortfolio = Math.max(0, startPortfolio + addPortfolio + portfolioGrowth);
+      const availEPF = epfUnlocked ? Math.max(0, startEPF + addEPF + epfGrowth) : 0;
+
+      let portfolioWithdraw = Math.min(availPortfolio, remainingWithdrawal);
+      remainingWithdrawal -= portfolioWithdraw;
       let epfWithdraw = 0;
-      if (epfUnlocked) {
-        epfWithdraw = Math.min(Math.max(0, startEPF + addEPF + epfGrowth), remainingWithdrawal);
+      if (epfUnlocked && remainingWithdrawal > 0) {
+        epfWithdraw = Math.min(availEPF, remainingWithdrawal);
         remainingWithdrawal -= epfWithdraw;
       }
-      const unmetWithdrawal = remainingWithdrawal; // couldn't cover
+      const unmetWithdrawal = Math.max(0, remainingWithdrawal);
 
-      const endCash = startCash + cashGrowth - cashWithdraw;
-      const endInv = startInv + addInv + invGrowth - invWithdraw;
+      const endPortfolio = startPortfolio + addPortfolio + portfolioGrowth - portfolioWithdraw;
       const endEPF = startEPF + addEPF + epfGrowth - epfWithdraw;
       const endDebt = debtEnd;
 
-      const netWorth = endCash + endInv + endEPF - endDebt;
-      const accessibleEnd = (endCash + endInv - endDebt) + (epfUnlocked ? endEPF : 0);
-      const invNetChange = invGrowth - invWithdraw;
+      const netWorth = endPortfolio + endEPF - endDebt;
+      const accessibleEnd = (endPortfolio - endDebt) + (epfUnlocked ? endEPF : 0);
+      const portfolioNetChange = portfolioGrowth - portfolioWithdraw;
 
       if (depletedAge === null && isRetired && accessibleEnd <= 0 && withdrawal > 0) {
         depletedAge = age;
@@ -356,25 +468,21 @@
         epfUnlocked,
         phase,
         phaseShort,
-        startCash,
-        startInv,
+        startPortfolio,
         startDebt,
         startEPF,
-        addInv,
+        addPortfolio,
         addEPF,
-        cashGrowth,
-        invGrowth,
+        portfolioGrowth,
         epfGrowth,
         debtPayment,
-        debtInterest: debtInfo.interest,
+        debtInterest,
         withdrawal,
-        cashWithdraw,
-        invWithdraw,
+        portfolioWithdraw,
         epfWithdraw,
         unmetWithdrawal,
-        invNetChange,
-        endCash,
-        endInv,
+        portfolioNetChange,
+        endPortfolio,
         endEPF,
         endDebt,
         netWorth,
@@ -382,10 +490,9 @@
         accessiblePoolStart
       });
 
-      cash = endCash;
-      investment = endInv;
-      debt = endDebt;
+      portfolio = endPortfolio;
       epf = endEPF;
+      debtBalances = nextDebtBalances;
     }
 
     return { rows, depletedAge };
@@ -466,8 +573,8 @@
     ui.sumYearsToRetire.textContent = yearsToRetire === 0 ? 'Now' : yearsToRetire + (yearsToRetire === 1 ? ' year' : ' years');
     ui.sumRetireNote.textContent = `Retire at age ${state.retireAge} (year ${state.retireYear})`;
 
-    const netNow = nowRow.endCash + nowRow.endInv + nowRow.endEPF - nowRow.endDebt;
-    const accessibleNow = (nowRow.endCash + nowRow.endInv - nowRow.endDebt) + (state.currentAge >= 60 ? nowRow.endEPF : 0);
+    const netNow = nowRow.endPortfolio + nowRow.endEPF - nowRow.endDebt;
+    const accessibleNow = (nowRow.endPortfolio - nowRow.endDebt) + (state.currentAge >= 60 ? nowRow.endEPF : 0);
     ui.sumNetWorthNow.textContent = fmtRM(netNow);
     ui.sumAccessibleNow.textContent = `Accessible now: ${fmtRM(accessibleNow)}${state.currentAge < 60 ? ' (EPF locked until 60)' : ''}`;
 
@@ -486,11 +593,9 @@
     ui.sumDailySpend.textContent = `${fmtRM(dailySpend)}/day · ${fmtRM(annualSpend)}/year (${displayLabel(state)})`;
 
     // Principal spread rule
-    // "Principal = investment+cash-debt. Spend per year until 60. At 60 onward include EPF."
-    // Use current/start situation? The summary says "how much can you spend..." - makes sense to show based on current principal.
-    // But also useful at retirement. We'll show based on current principal (now) as the main "simple" metric.
+    // "Principal = portfolio - debt. Spend per year until 60. At 60 onward include EPF."
     const nowAge = state.currentAge;
-    const principalNow = (state.currentInvestment + state.currentCash - state.currentDebt) + (nowAge >= 60 ? state.currentEPF : 0);
+    const principalNow = (state.currentPortfolio - state.currentDebt) + (nowAge >= 60 ? state.currentEPF : 0);
     let denomYears;
     let denomLabel;
     if (nowAge < 60) {
@@ -600,7 +705,9 @@
       const phaseClass = r.isWorking ? 'working' : (r.epfUnlocked ? 'epf' : 'retired');
       const phaseLabel = r.isWorking ? 'Working' : (r.epfUnlocked ? 'Retired (60+)' : 'Retired');
 
-      const netChange = d(r.invNetChange);
+      const combinedEnd = d(r.endPortfolio + r.endEPF);
+      const combinedReturn = d(r.portfolioGrowth + r.epfGrowth);
+      const netChange = combinedReturn - d(r.withdrawal);
       const netChangeClass = netChange >= 0 ? 'pos' : 'neg';
       const dailySpend = d(r.withdrawal) / 365;
 
@@ -608,14 +715,17 @@
         <td>${r.year}</td>
         <td>${r.age}</td>
         <td><span class="phase-pill ${phaseClass}">${escapeHtml(phaseLabel)}</span></td>
-        <td class="num">${fmtNum(Math.round(d(r.endCash)))}</td>
-        <td class="num">${fmtNum(Math.round(d(r.endInv)))}</td>
-        <td class="num">${fmtNum(Math.round(d(r.invGrowth)))}</td>
+        <td class="num">${r.addEPF > 0 ? fmtNum(Math.round(d(r.addEPF))) : '—'}</td>
+        <td class="num">${fmtNum(Math.round(d(r.epfGrowth)))}</td>
+        <td class="num">${fmtNum(Math.round(d(r.endEPF)))}${r.epfUnlocked ? '' : ' <span style="color:#a0a8a6;font-size:10px">(locked)</span>'}</td>
+        <td class="num">${r.addPortfolio > 0 ? fmtNum(Math.round(d(r.addPortfolio))) : '—'}</td>
+        <td class="num">${fmtNum(Math.round(d(r.portfolioGrowth)))}</td>
+        <td class="num">${fmtNum(Math.round(d(r.endPortfolio)))}</td>
+        <td class="num"><strong>${fmtNum(Math.round(combinedEnd))}</strong>${r.epfUnlocked ? '' : ' <span style="color:#a0a8a6;font-size:10px">(EPF locked)</span>'}</td>
+        <td class="num">${fmtNum(Math.round(combinedReturn))}</td>
         <td class="num">${r.withdrawal > 0 ? fmtNum(Math.round(d(r.withdrawal))) : '—'}</td>
         <td class="num ${netChangeClass}">${fmtNum(Math.round(netChange))}</td>
         <td class="num ${r.endDebt > 0 ? 'neg' : ''}">${fmtNum(Math.round(d(r.endDebt)))}</td>
-        <td class="num">${fmtNum(Math.round(d(r.endEPF)))}${r.epfUnlocked ? '' : ' <span style="color:#a0a8a6;font-size:10px">(locked)</span>'}</td>
-        <td class="num">${fmtNum(Math.round(d(r.epfGrowth)))}</td>
         <td class="num">${fmtNum(Math.round(d(r.netWorth)))}</td>
         <td class="num">${r.withdrawal > 0 ? fmtNum(Math.round(dailySpend)) : '—'}</td>
       `;
@@ -648,9 +758,8 @@
     // Build series
     const seriesDefs = [
       { key: 'netWorth', color: '#1f7a6a', width: 2.5, dash: '', get: (r) => displayValue(r.netWorth, r.index, state) },
-      { key: 'investment', color: '#4a84c4', width: 1.8, dash: '', get: (r) => displayValue(r.endInv, r.index, state) },
+      { key: 'portfolio', color: '#4a84c4', width: 1.8, dash: '', get: (r) => displayValue(r.endPortfolio, r.index, state) },
       { key: 'epf', color: '#d39a2a', width: 1.8, dash: '', get: (r) => displayValue(r.endEPF, r.index, state) },
-      { key: 'cash', color: '#7a9a6a', width: 1.6, dash: '5 4', get: (r) => displayValue(r.endCash, r.index, state) },
       { key: 'debt', color: '#d06a6a', width: 1.6, dash: '5 4', get: (r) => displayValue(r.endDebt, r.index, state) }
     ];
 
@@ -759,7 +868,252 @@
       out += `<circle cx="${x(last.age).toFixed(1)}" cy="${y(val).toFixed(1)}" r="2.8" fill="${s.color}"/>`;
     });
 
+    // Hover layer
+    out += `<g id="chartHover" style="display:none">
+      <line id="chartHoverLine" x1="0" y1="${margin.top}" x2="0" y2="${margin.top + ih}" stroke="#8aa5a0" stroke-width="1" stroke-dasharray="4 4"/>
+      <g id="chartHoverDots"></g>
+    </g>`;
+
     svg.innerHTML = out;
+
+    lastChartMeta = {
+      rows,
+      state,
+      xMin,
+      xMax,
+      margin,
+      iw,
+      ih,
+      W,
+      H,
+      yMin,
+      yMax,
+      seriesDefs,
+      visibleKeys: visible.map(s => s.key)
+    };
+  }
+
+  // --------------------------------------------------
+  // Tooltips (formulas / how it's calculated)
+  // --------------------------------------------------
+  const TOOLTIPS = {
+    currentAge: { title: 'Current age', text: 'Used as the starting point for the projection.', formula: 'Years simulated = Plan until age − Current age' },
+    currentYear: { title: 'Current year', text: 'Starting calendar year for the table.', formula: 'Year = Current year + (Age − Current age)' },
+    retireAge: { title: 'Retirement age', text: 'Age when you stop working. Contributions stop at this age.', formula: 'Years to retirement = Retirement age − Current age' },
+    retireYear: { title: 'Stop working year', text: 'Synced with retirement age.', formula: 'Retirement year = Current year + (Retirement age − Current age)' },
+    planUntilAge: { title: 'Plan until age', text: 'How far the projection runs (life-expectancy planning horizon).', formula: 'Projection end = Plan until age' },
+    currentPortfolio: { title: 'Current portfolio', text: 'Cash + investments you can spend from (your accessible portfolio). EPF is separate.', formula: 'Before 60: Accessible pool = Portfolio − Debt\nFrom 60: Accessible pool = Portfolio + EPF − Debt' },
+    currentEPF: { title: 'Current EPF', text: 'EPF balance is tracked separately. It is locked until age 60, then combined into the accessible pool.', formula: 'Before 60: locked (shown only)\nFrom 60: added to combined pool for withdrawal/spending' },
+    annualPortfolioAdd: { title: 'Annual addition to portfolio', text: 'Amount added to your portfolio each year while working.', formula: 'Added only when Age < Retirement age' },
+    annualEPFAdd: { title: 'Annual addition to EPF', text: 'EPF contribution added each year while working.', formula: 'Added only when Age < Retirement age' },
+    portfolioGrowthRate: { title: 'Portfolio growth rate', text: 'Annual return applied to the portfolio.', formula: 'Portfolio growth = (Start portfolio + Annual addition) × Growth rate' },
+    epfGrowthRate: { title: 'EPF growth rate', text: 'Annual dividend/return applied to EPF.', formula: 'EPF growth = (Start EPF + EPF contribution) × EPF rate' },
+    withdrawalRate: { title: 'Annual withdrawal rate', text: 'Percentage taken from the start-of-year accessible pool.', formula: 'Before 60: Withdrawal = (Portfolio − Debt) × Rate\nFrom 60: Withdrawal = (Portfolio + EPF − Debt) × Rate' },
+    withdrawalTiming: { title: 'Withdrawal timing', text: 'Choose whether withdrawals happen every year or only after retirement.', formula: 'After retirement only: applies when Age >= Retirement age' },
+    targetSpendingMonthly: { title: 'Target spending', text: 'Used to estimate how much longer you need to work. If inflation is on, this is treated as today’s RM and increases with inflation over time.', formula: 'Target annual = Target monthly × 12\nInflation-adjusted target (nominal) = Target annual × (1 + inflation)^years' },
+    inflationRate: { title: 'Inflation rate', text: 'Used to convert between nominal values and today’s RM.', formula: "Today’s RM = Nominal / (1 + Inflation rate)^Years from now" },
+    debt_name: { title: 'Debt name', text: 'Label for this debt (for your reference only).', formula: 'No effect on calculation' },
+    debt_mode: { title: 'Debt type', text: 'How the debt is paid down.', formula: 'Monthly instalment: Balance − (Monthly instalment × 12) per year\nTotal debt (amortized): uses interest rate + end year' },
+    debt_balance: { title: 'Debt balance', text: 'Current outstanding amount for this debt.', formula: 'Total debt = sum of all debt balances' },
+    debt_endYear: { title: 'Debt end year', text: 'Year the debt is expected to be fully paid.', formula: 'Payments stop after end year (or when balance reaches 0)' },
+    debt_monthlyInstalment: { title: 'Monthly instalment', text: 'Fixed monthly payment amount.', formula: 'Annual payment = Monthly instalment × 12' },
+    debt_interestRate: { title: 'Debt interest rate', text: 'Annual interest rate for amortized debt mode.', formula: 'Annual payment is recalculated from remaining balance, rate, and remaining years' }
+  };
+
+  let tooltipEl = null;
+  let tooltipTarget = null;
+
+  function ensureTooltip() {
+    if (!tooltipEl) tooltipEl = document.getElementById('calcTooltip');
+    return tooltipEl;
+  }
+
+  function positionTooltip(target) {
+    const el = ensureTooltip();
+    if (!el || !target) return;
+    const rect = target.getBoundingClientRect();
+    const tipRect = el.getBoundingClientRect();
+    let left = rect.left;
+    let top = rect.bottom + 10;
+    const maxLeft = window.innerWidth - tipRect.width - 12;
+    if (left > maxLeft) left = Math.max(12, maxLeft);
+    if (left < 12) left = 12;
+    // If not enough space below, show above
+    if (top + tipRect.height > window.innerHeight - 8) {
+      top = rect.top - tipRect.height - 10;
+    }
+    if (top < 8) top = 8;
+    el.style.left = left + 'px';
+    el.style.top = top + 'px';
+  }
+
+  function showTooltip(target, key) {
+    const tip = TOOLTIPS[key];
+    const el = ensureTooltip();
+    if (!tip || !el) return;
+    tooltipTarget = target;
+    el.innerHTML = `<span class="tip-title">${escapeHtml(tip.title)}</span><span>${escapeHtml(tip.text)}</span>${tip.formula ? `<span class="tip-formula">${escapeHtml(tip.formula)}</span>` : ''}`;
+    el.classList.add('show');
+    el.setAttribute('aria-hidden', 'false');
+    // position after content renders
+    requestAnimationFrame(() => positionTooltip(target));
+  }
+
+  function hideTooltip() {
+    const el = ensureTooltip();
+    if (!el) return;
+    el.classList.remove('show');
+    el.setAttribute('aria-hidden', 'true');
+    tooltipTarget = null;
+  }
+
+  function getTooltipKeyForElement(el) {
+    if (!el) return null;
+    if (el.id && TOOLTIPS[el.id]) return el.id;
+    const debtField = el.getAttribute && el.getAttribute('data-debt-field');
+    if (debtField && TOOLTIPS['debt_' + debtField]) return 'debt_' + debtField;
+    return null;
+  }
+
+  function initTooltips() {
+    // Mark fields that have tips
+    Object.keys(TOOLTIPS).forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        const field = el.closest('.field');
+        if (field) field.setAttribute('data-has-tip', 'true');
+      }
+    });
+
+    function handleEnter(e) {
+      const target = e.target.closest('input, select, textarea');
+      if (!target) return;
+      const key = getTooltipKeyForElement(target);
+      if (key) showTooltip(target, key);
+    }
+    function handleLeave(e) {
+      const target = e.target.closest('input, select, textarea');
+      if (!target) return;
+      const key = getTooltipKeyForElement(target);
+      if (key && tooltipTarget === target) hideTooltip();
+    }
+
+    document.addEventListener('focusin', handleEnter);
+    document.addEventListener('focusout', handleLeave);
+    document.addEventListener('mouseover', (e) => {
+      const target = e.target.closest('input, select, textarea');
+      if (!target) return;
+      const key = getTooltipKeyForElement(target);
+      if (key) showTooltip(target, key);
+    });
+    document.addEventListener('mouseout', (e) => {
+      const target = e.target.closest('input, select, textarea');
+      if (!target) return;
+      const related = e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('input, select, textarea');
+      if (related === target) return;
+      const key = getTooltipKeyForElement(target);
+      if (key) hideTooltip();
+    });
+    // "Hold" support: show on pointerdown too
+    document.addEventListener('pointerdown', (e) => {
+      const target = e.target.closest('input, select, textarea');
+      if (!target) return;
+      const key = getTooltipKeyForElement(target);
+      if (key) showTooltip(target, key);
+    });
+    window.addEventListener('scroll', hideTooltip, true);
+    window.addEventListener('resize', () => { if (tooltipTarget) positionTooltip(tooltipTarget); });
+  }
+
+  // --------------------------------------------------
+  // Chart hover
+  // --------------------------------------------------
+  function initChartHover() {
+    const wrap = document.getElementById('chartWrap');
+    const svg = ui.chart;
+    const tip = document.getElementById('chartHoverTip');
+    if (!wrap || !svg || !tip) return;
+
+    function hide() {
+      tip.classList.remove('show');
+      tip.setAttribute('aria-hidden', 'true');
+      const hover = svg.querySelector('#chartHover');
+      if (hover) hover.style.display = 'none';
+    }
+
+    function showAt(clientX) {
+      const meta = lastChartMeta;
+      if (!meta || !meta.rows.length) return hide();
+      const rect = svg.getBoundingClientRect();
+      if (rect.width <= 0) return hide();
+      const px = clamp(clientX - rect.left, 0, rect.width);
+      const svgX = (px / rect.width) * meta.W;
+      const age = meta.xMin + ((svgX - meta.margin.left) / meta.iw) * (meta.xMax - meta.xMin);
+      const nearest = meta.rows.reduce((best, r) => Math.abs(r.age - age) < Math.abs(best.age - age) ? r : best, meta.rows[0]);
+
+      const xForAge = meta.margin.left + ((nearest.age - meta.xMin) / Math.max(1, meta.xMax - meta.xMin)) * meta.iw;
+      const yForVal = (val) => meta.margin.top + meta.ih - ((val - meta.yMin) / (meta.yMax - meta.yMin)) * meta.ih;
+
+      const hover = svg.querySelector('#chartHover');
+      const hoverLine = svg.querySelector('#chartHoverLine');
+      const hoverDots = svg.querySelector('#chartHoverDots');
+      if (hover && hoverLine && hoverDots) {
+        hover.style.display = '';
+        hoverLine.setAttribute('x1', xForAge.toFixed(1));
+        hoverLine.setAttribute('x2', xForAge.toFixed(1));
+        const visible = meta.seriesDefs.filter(s => activeSeries[s.key]);
+        hoverDots.innerHTML = visible.map(s => {
+          const val = s.get(nearest);
+          return `<circle cx="${xForAge.toFixed(1)}" cy="${yForVal(val).toFixed(1)}" r="4" fill="${s.color}" stroke="#fff" stroke-width="1.5"/>`;
+        }).join('');
+      }
+
+      const series = [
+        { key: 'netWorth', label: 'Net worth', color: '#1f7a6a' },
+        { key: 'portfolio', label: 'Portfolio', color: '#4a84c4' },
+        { key: 'epf', label: 'EPF', color: '#d39a2a' },
+        { key: 'debt', label: 'Debt', color: '#d06a6a' }
+      ].filter(s => activeSeries[s.key]);
+
+      const d = (v) => displayValue(v, nearest.index, meta.state);
+      const valueMap = {
+        netWorth: d(nearest.netWorth),
+        portfolio: d(nearest.endPortfolio),
+        epf: d(nearest.endEPF),
+        debt: d(nearest.endDebt)
+      };
+
+      tip.innerHTML = `
+        <div class="cht-title">Age ${nearest.age} (${nearest.year})</div>
+        ${series.map(s => `
+          <div class="cht-row">
+            <span class="cht-label"><span class="cht-dot" style="background:${s.color}"></span>${s.label}</span>
+            <span class="cht-val">${escapeHtml(fmtRM(valueMap[s.key]))}</span>
+          </div>
+        `).join('')}
+      `;
+      tip.classList.add('show');
+      tip.setAttribute('aria-hidden', 'false');
+
+      // position tooltip
+      const wrapRect = wrap.getBoundingClientRect();
+      const tipRect = tip.getBoundingClientRect();
+      let left = px + 16;
+      if (left + tipRect.width > wrapRect.width - 8) left = px - tipRect.width - 16;
+      if (left < 8) left = 8;
+      let top = 12;
+      tip.style.left = left + 'px';
+      tip.style.top = top + 'px';
+    }
+
+    wrap.addEventListener('mousemove', (e) => showAt(e.clientX));
+    wrap.addEventListener('mouseleave', hide);
+    wrap.addEventListener('touchmove', (e) => {
+      if (e.touches && e.touches[0]) {
+        showAt(e.touches[0].clientX);
+      }
+    }, { passive: true });
+    wrap.addEventListener('touchend', hide);
   }
 
   // --------------------------------------------------
@@ -779,17 +1133,10 @@
     inputs.retireAge.value = age + (retireYear - curYear);
   }
 
-  function syncDebtFields() {
-    const mode = inputs.debtMode.value;
-    ui.monthlyInstalmentField.classList.toggle('hidden', mode !== 'monthly');
-    ui.debtInterestField.classList.toggle('hidden', mode !== 'total');
-  }
-
   function syncInflationUI() {
     ui.inflationToggle.setAttribute('aria-checked', String(inflationEnabled));
-    ui.inflationToggleLabel.textContent = inflationEnabled ? 'On' : 'Off';
-    ui.inflationRateField.style.opacity = inflationEnabled ? '1' : '0.55';
-    inputs.inflationRate.disabled = false; // keep editable, just visual hint
+    ui.inflationToggleLabel.textContent = inflationEnabled ? 'On (today\'s RM)' : 'Off (nominal)';
+    ui.inflationRateField.classList.toggle('hidden', !inflationEnabled);
   }
 
   function updateHints(state) {
@@ -833,9 +1180,6 @@
         } else if (e.target === inputs.retireYear) {
           syncRetireAgeFromYear();
         }
-        if (e.target === inputs.debtMode) {
-          syncDebtFields();
-        }
         recalc();
       });
       el.addEventListener('change', () => {
@@ -845,34 +1189,65 @@
       });
     });
 
-    // Inflation toggle
-    ui.inflationToggle.addEventListener('click', () => {
-      inflationEnabled = !inflationEnabled;
-      if (!inflationEnabled) {
-        displayMode = 'nominal';
-        document.querySelectorAll('.segmented-btn[data-display]').forEach(b => {
-          const active = b.dataset.display === displayMode;
-          b.classList.toggle('active', active);
-          b.setAttribute('aria-checked', String(active));
-        });
+    // Debts
+    ui.addDebtBtn.addEventListener('click', () => {
+      debts.push(createDebt({ name: `Debt ${debts.length + 1}`, balance: 0, monthlyInstalment: 0, interestRate: 4, endYear: Math.round(num(inputs.currentYear)) + 5 }));
+      renderDebts();
+      recalc();
+    });
+
+    ui.debtsList.addEventListener('input', (e) => {
+      const field = e.target.getAttribute('data-debt-field');
+      const id = Number(e.target.getAttribute('data-debt-id'));
+      if (!field || !id) return;
+      readDebtFromElement(id);
+      if (field === 'name' || field === 'mode') {
+        syncDebtCardVisibility(id);
       }
+      recalc();
+    });
+
+    ui.debtsList.addEventListener('change', (e) => {
+      const field = e.target.getAttribute('data-debt-field');
+      const id = Number(e.target.getAttribute('data-debt-id'));
+      if (!field || !id) return;
+      readDebtFromElement(id);
+      if (field === 'mode' || field === 'name') {
+        // re-render to show/hide relevant fields cleanly
+        renderDebts();
+      }
+      recalc();
+    });
+
+    ui.debtsList.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-remove-debt]');
+      if (!btn) return;
+      const id = Number(btn.getAttribute('data-remove-debt'));
+      debts = debts.filter(d => d.id !== id);
+      renderDebts();
+      recalc();
+    });
+
+    // Inflation toggle
+    function setInflation(enabled) {
+      inflationEnabled = enabled;
+      displayMode = enabled ? 'real' : 'nominal';
+      document.querySelectorAll('.segmented-btn[data-display]').forEach(b => {
+        const active = b.dataset.display === displayMode;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-checked', String(active));
+      });
       syncInflationUI();
       recalc();
+    }
+
+    ui.inflationToggle.addEventListener('click', () => {
+      setInflation(!inflationEnabled);
     });
     ui.inflationToggle.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        inflationEnabled = !inflationEnabled;
-        if (!inflationEnabled) {
-          displayMode = 'nominal';
-          document.querySelectorAll('.segmented-btn[data-display]').forEach(b => {
-            const active = b.dataset.display === displayMode;
-            b.classList.toggle('active', active);
-            b.setAttribute('aria-checked', String(active));
-          });
-        }
-        syncInflationUI();
-        recalc();
+        setInflation(!inflationEnabled);
       }
     });
 
@@ -882,13 +1257,16 @@
         displayMode = btn.dataset.display;
         if (displayMode === 'real' && !inflationEnabled) {
           inflationEnabled = true;
-          syncInflationUI();
+        }
+        if (displayMode === 'nominal') {
+          inflationEnabled = false;
         }
         document.querySelectorAll('.segmented-btn[data-display]').forEach(b => {
           const active = b.dataset.display === displayMode;
           b.classList.toggle('active', active);
           b.setAttribute('aria-checked', String(active));
         });
+        syncInflationUI();
         recalc();
       });
     });
@@ -924,11 +1302,14 @@
           displayMode = DEFAULTS.displayMode;
           return;
         }
+        if (key === 'debts') return;
         if (inputs[key]) {
           inputs[key].value = DEFAULTS[key];
         }
       });
-      syncDebtFields();
+      inputs.currentYear.value = DEFAULTS.currentYear;
+      debts = makeDefaultDebts();
+      renderDebts();
       syncInflationUI();
       // reset display mode buttons
       document.querySelectorAll('.segmented-btn[data-display]').forEach(b => {
@@ -960,7 +1341,7 @@
   function init() {
     // Set defaults
     Object.keys(DEFAULTS).forEach((key) => {
-      if (key === 'inflationEnabled' || key === 'displayMode') return;
+      if (key === 'inflationEnabled' || key === 'displayMode' || key === 'debts') return;
       if (inputs[key] && (inputs[key].value === '' || inputs[key].value === null)) {
         inputs[key].value = DEFAULTS[key];
       }
@@ -968,10 +1349,13 @@
     // Ensure current year is current
     inputs.currentYear.value = DEFAULTS.currentYear;
 
-    syncDebtFields();
+    debts = makeDefaultDebts();
+    renderDebts();
     syncInflationUI();
     syncRetireYearFromAge();
     bindEvents();
+    initTooltips();
+    initChartHover();
     recalc();
   }
 

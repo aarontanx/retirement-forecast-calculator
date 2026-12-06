@@ -631,7 +631,7 @@ input[type="number"] {
   border-collapse: separate;
   border-spacing: 0;
   font-size: 12px;
-  min-width: 1180px;
+  min-width: 1280px;
 }
 .forecast-table th,
 .forecast-table td {
@@ -812,4 +812,187 @@ input[type="number"] {
   .panel, .summary-card, .chart-card, .table-card { box-shadow: none; }
   .btn-ghost, .display-toggle { display: none; }
   .table-wrap { max-height: none; overflow: visible; }
+}
+
+/* Debt list */
+.group-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.group-title-row .group-title {
+  margin-bottom: 0;
+}
+.btn-small {
+  padding: 7px 10px;
+  font-size: 11px;
+}
+.debts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.debt-card {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px;
+  background: #fcfdfc;
+}
+.debt-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.debt-card-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.debt-card-index {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: #f3eaea;
+  color: #a85a5a;
+  font-size: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+}
+.btn-remove {
+  padding: 5px 8px;
+  font-size: 11px;
+  color: #a85a5a;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 7px;
+}
+.btn-remove:hover {
+  background: #fbf2f2;
+  border-color: #f0dada;
+}
+.debt-card .field-grid {
+  gap: 10px 12px;
+}
+.debt-card .field input,
+.debt-card .field select {
+  height: 40px;
+}
+.debts-empty {
+  padding: 14px;
+  border: 1px dashed #d7e2df;
+  border-radius: 10px;
+  font-size: 12px;
+  color: var(--ink-soft);
+  background: #fafcfb;
+}
+
+/* Tooltip */
+.calc-tooltip {
+  position: fixed;
+  z-index: 1000;
+  max-width: 320px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #243334;
+  color: #f4f8f7;
+  font-size: 12px;
+  line-height: 1.6;
+  box-shadow: 0 10px 24px rgba(0,0,0,0.18);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 120ms ease, transform 120ms ease;
+}
+.calc-tooltip.show {
+  opacity: 1;
+  transform: translateY(0);
+}
+.calc-tooltip .tip-title {
+  display: block;
+  font-weight: 700;
+  margin-bottom: 4px;
+  color: #dff1ec;
+}
+.calc-tooltip .tip-formula {
+  display: block;
+  margin-top: 6px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: #cfe0dc;
+  white-space: pre-line;
+}
+.field[data-has-tip] > span::after {
+  content: '?';
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: #edf3f1;
+  color: #6a7b7d;
+  font-size: 9px;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+/* Chart hover */
+.chart-wrap {
+  position: relative;
+}
+.chart-hover-tip {
+  position: absolute;
+  z-index: 20;
+  min-width: 180px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(36, 51, 52, 0.96);
+  color: #f4f8f7;
+  font-size: 11px;
+  line-height: 1.55;
+  box-shadow: 0 10px 24px rgba(0,0,0,0.18);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 80ms ease;
+}
+.chart-hover-tip.show { opacity: 1; }
+.chart-hover-tip .cht-title {
+  font-weight: 700;
+  margin-bottom: 6px;
+  color: #fff;
+  font-size: 12px;
+}
+.chart-hover-tip .cht-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  align-items: center;
+}
+.chart-hover-tip .cht-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #d7e4e1;
+}
+.chart-hover-tip .cht-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.chart-hover-tip .cht-val {
+  font-family: var(--mono);
+  color: #fff;
+  white-space: nowrap;
 }
