@@ -383,29 +383,31 @@
     for (let i = 0; i <= totalYears; i++) {
       const age = state.currentAge + i;
       const year = state.currentYear + i;
+      const isStartYear = i === 0;
       const isWorking = age < opts.retireAge;
       const isRetired = age >= opts.retireAge;
       const epfUnlocked = age >= 60;
-      const phase = !isWorking ? (epfUnlocked ? 'Retired (EPF unlocked)' : 'Retired') : 'Working';
-      const phaseShort = !isWorking ? (epfUnlocked ? 'Retired + EPF' : 'Retired') : 'Working';
+      const phase = isStartYear ? 'Starting point' : (!isWorking ? (epfUnlocked ? 'Retired (EPF unlocked)' : 'Retired') : 'Working');
+      const phaseShort = isStartYear ? 'Start' : (!isWorking ? (epfUnlocked ? 'Retired + EPF' : 'Retired') : 'Working');
 
       const startPortfolio = portfolio;
       const startEPF = epf;
       const startDebt = debtBalances.reduce((s, b) => s + b, 0);
 
-      // Contributions (working only)
-      const addPortfolio = isWorking ? state.annualPortfolioAdd : 0;
-      const addEPF = isWorking ? state.annualEPFAdd : 0;
+      // Contributions (working only) - no changes on starting snapshot row
+      const addPortfolio = (!isStartYear && isWorking) ? state.annualPortfolioAdd : 0;
+      const addEPF = (!isStartYear && isWorking) ? state.annualEPFAdd : 0;
 
-      // Growth on (start + contributions)
-      const portfolioGrowth = (startPortfolio + addPortfolio) * state.portfolioGrowthRate;
-      const epfGrowth = (startEPF + addEPF) * state.epfGrowthRate;
+      // Growth on (start + contributions) - none on starting snapshot row
+      const portfolioGrowth = isStartYear ? 0 : (startPortfolio + addPortfolio) * state.portfolioGrowthRate;
+      const epfGrowth = isStartYear ? 0 : (startEPF + addEPF) * state.epfGrowthRate;
 
-      // Debt (per debt, supports different end years)
+      // Debt (per debt, supports different end years) - no payment on starting snapshot row
       let debtPayment = 0;
       let debtInterest = 0;
       const nextDebtBalances = debtBalances.map((bal, idx) => {
         const debtDef = state.debts[idx] || { mode: 'monthly', monthlyInstalment: 0, interestRate: 0, endYear: year - 1 };
+        if (isStartYear) return bal;
         const info = debtPaymentForYearSingle(debtDef, bal, year);
         debtPayment += info.payment;
         debtInterest += info.interest;
@@ -419,19 +421,21 @@
       accessiblePoolStart = Math.max(0, accessiblePoolStart);
 
       let withdrawal = 0;
-      if (opts.forceTargetWithdrawal) {
-        // Used by solver: withdraw target spending during retirement
-        if (isRetired) {
-          const target = typeof opts.targetAnnualSpendingNominal === 'function'
-            ? opts.targetAnnualSpendingNominal(i)
-            : 0;
-          withdrawal = target;
+      if (!isStartYear) {
+        if (opts.forceTargetWithdrawal) {
+          // Used by solver: withdraw target spending during retirement
+          if (isRetired) {
+            const target = typeof opts.targetAnnualSpendingNominal === 'function'
+              ? opts.targetAnnualSpendingNominal(i)
+              : 0;
+            withdrawal = target;
+          } else {
+            withdrawal = 0;
+          }
         } else {
-          withdrawal = 0;
+          const shouldWithdraw = (state.withdrawalTiming === 'everyYear') || isRetired;
+          withdrawal = shouldWithdraw ? (accessiblePoolStart * state.withdrawalRate) : 0;
         }
-      } else {
-        const shouldWithdraw = (state.withdrawalTiming === 'everyYear') || isRetired;
-        withdrawal = shouldWithdraw ? (accessiblePoolStart * state.withdrawalRate) : 0;
       }
 
       // Apply withdrawal: portfolio first, then EPF only after unlock
@@ -464,6 +468,7 @@
         index: i,
         year,
         age,
+        isStartYear,
         isWorking,
         isRetired,
         epfUnlocked,
@@ -711,8 +716,8 @@
       if (r.isRetired && r.accessibleEnd <= 0 && r.withdrawal > 0) tr.classList.add('row-depleted');
 
       const d = (v) => displayValue(v, r.index, state);
-      const phaseClass = r.isWorking ? 'working' : (r.epfUnlocked ? 'epf' : 'retired');
-      const phaseLabel = r.isWorking ? 'Working' : (r.epfUnlocked ? 'Retired (60+)' : 'Retired');
+      const phaseClass = r.isStartYear ? 'start' : (r.isWorking ? 'working' : (r.epfUnlocked ? 'epf' : 'retired'));
+      const phaseLabel = r.isStartYear ? 'Start' : (r.isWorking ? 'Working' : (r.epfUnlocked ? 'Retired (60+)' : 'Retired'));
 
       const combinedEnd = r.endPortfolio + r.endEPF;
       const combinedReturn = r.portfolioGrowth + r.epfGrowth;
@@ -724,8 +729,8 @@
 
       const phaseTip = tipAttrs(
         `Phase (age ${r.age})`,
-        r.isWorking ? 'Working year: contributions are added and growth is applied.' : (r.epfUnlocked ? 'Retired year and EPF is unlocked (age 60+).' : 'Retired year: EPF is still locked until age 60.'),
-        `Age ${r.age} ${r.isWorking ? '<' : '>='} retirement age ${state.retireAge}\nEPF unlocked: ${r.epfUnlocked ? 'yes (age >= 60)' : 'no (age < 60)'}`
+        r.isStartYear ? 'Starting snapshot: no contributions, growth, debt payment, or withdrawal applied this row.' : (r.isWorking ? 'Working year: contributions are added and growth is applied.' : (r.epfUnlocked ? 'Retired year and EPF is unlocked (age 60+).' : 'Retired year: EPF is still locked until age 60.')),
+        r.isStartYear ? `Starting point at age ${r.age} (${r.year})\nNo growth/contribution/withdrawal/debt payment applied.` : `Age ${r.age} ${r.isWorking ? '<' : '>='} retirement age ${state.retireAge}\nEPF unlocked: ${r.epfUnlocked ? 'yes (age >= 60)' : 'no (age < 60)'}`
       );
       const yearTip = tipAttrs('Year', `Projection year for age ${r.age}.`, `Year = ${state.currentYear} + (${r.age} − ${state.currentAge}) = ${r.year}`);
       const ageTip = tipAttrs('Age', `Your age in this row.`, `Age = ${state.currentAge} + ${r.index} = ${r.age}`);
@@ -1009,6 +1014,8 @@
     debt_endYear: { title: 'Debt end year', text: 'Year the debt is expected to be fully paid.', formula: 'Payments stop after end year (or when balance reaches 0)' },
     debt_monthlyInstalment: { title: 'Monthly instalment', text: 'Fixed monthly payment amount.', formula: 'Annual payment = Monthly instalment × 12' },
     debt_interestRate: { title: 'Debt interest rate', text: 'Annual interest rate for amortized debt mode.', formula: 'Annual payment is recalculated from remaining balance, rate, and remaining years' },
+
+    sum_monthlySpend: { title: 'Can spend / month', text: 'Monthly spending based on the withdrawal rule at retirement (first retirement row).', formula: 'Accessible pool = Portfolio − Debt (before 60)\nAccessible pool = Portfolio + EPF − Debt (from 60)\nAnnual withdrawal = Accessible pool × Withdrawal rate\nMonthly = Annual withdrawal / 12\nAfter debt = (Withdrawal − Debt payment) / 12' },
 
     // Table columns
     col_year: { title: 'Year', text: 'Calendar year for this row.', formula: 'Year = Current year + (Age − Current age)' },
@@ -1326,12 +1333,15 @@
       el.addEventListener('input', (e) => {
         const t = e.target;
         if (t === inputs.retireYear) {
+          if (t.value === '') { recalc({ syncRetireYear: false }); return; }
           syncRetireAgeFromYear();
           recalc({ syncRetireYear: false });
           return;
         }
         if (t === inputs.currentAge || t === inputs.currentYear || t === inputs.retireAge) {
-          syncRetireYearFromAge();
+          if (t.value !== '') syncRetireYearFromAge();
+          recalc({ syncRetireYear: t.value !== '' });
+          return;
         }
         recalc();
       });
