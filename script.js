@@ -326,10 +326,11 @@
 
     if (debt.mode === 'monthly') {
       // Fixed instalment, no interest model.
-      if (year > debt.endYear) {
+      // Continue paying until balance is cleared (end year is a planning target, not a hard stop).
+      const annual = debt.monthlyInstalment * 12;
+      if (annual <= 0) {
         return { payment: 0, interest: 0, endDebt: startDebt };
       }
-      const annual = debt.monthlyInstalment * 12;
       const payment = Math.min(startDebt, annual);
       return { payment, interest: 0, endDebt: Math.max(0, startDebt - payment) };
     }
@@ -589,8 +590,10 @@
     const annualSpend = displayValue(spendRow.withdrawal, spendIndex, state);
     const monthlySpend = annualSpend / 12;
     const dailySpend = annualSpend / 365;
+    const annualAfterDebt = displayValue(spendRow.withdrawal - spendRow.debtPayment, spendIndex, state);
+    const monthlyAfterDebt = annualAfterDebt / 12;
     ui.sumMonthlySpend.textContent = fmtRM(monthlySpend);
-    ui.sumDailySpend.textContent = `${fmtRM(dailySpend)}/day · ${fmtRM(annualSpend)}/year (${displayLabel(state)})`;
+    ui.sumDailySpend.textContent = `${fmtRM(dailySpend)}/day · ${fmtRM(annualSpend)}/year (${displayLabel(state)}) · After debt: ${fmtRM(monthlyAfterDebt)}/mo`;
 
     // Principal spread rule
     // "Principal = portfolio - debt. Spend per year until 60. At 60 onward include EPF."
@@ -716,6 +719,8 @@
       const netChange = combinedReturn - r.withdrawal;
       const netChangeClass = netChange >= 0 ? 'pos' : 'neg';
       const dailySpend = r.withdrawal / 365;
+      const availableAfterDebt = r.withdrawal - r.debtPayment;
+      const availableAfterDebtClass = availableAfterDebt >= 0 ? 'pos' : 'neg';
 
       const phaseTip = tipAttrs(
         `Phase (age ${r.age})`,
@@ -770,6 +775,11 @@
         r.withdrawal > 0 ? 'Withdrawal taken from the start-of-year accessible pool.' : 'No withdrawal this year (timing/rule resulted in RM 0).',
         `Accessible pool = ${r.epfUnlocked ? `${rm(r.startPortfolio)} + ${rm(r.startEPF)} − ${rm(r.startDebt)}` : `${rm(r.startPortfolio)} − ${rm(r.startDebt)}`} = ${rm(r.accessiblePoolStart)}\nWithdrawal = ${rm(r.accessiblePoolStart)} × ${(state.withdrawalRate * 100).toFixed(2)}% = ${rm(r.accessiblePoolStart * state.withdrawalRate)}\nApplied: ${rm(r.withdrawal)} (from portfolio ${rm(r.portfolioWithdraw)}${r.epfUnlocked ? `, from EPF ${rm(r.epfWithdraw)}` : ', EPF locked'})${r.unmetWithdrawal > 0 ? `\nUnmet: ${rm(r.unmetWithdrawal)}` : ''}${realNote(r.index)}`
       );
+      const availableAfterDebtTip = tipAttrs(
+        'Available after debt',
+        'Withdrawal minus debt payments for this year (what is left to spend after servicing debt).',
+        `${rm(r.withdrawal)} − ${rm(r.debtPayment)} = ${rm(availableAfterDebt)}${realNote(r.index)}`
+      );
       const netChangeTip = tipAttrs(
         'Net change',
         'Combined return minus withdrawal.',
@@ -804,6 +814,7 @@
         <td class="num"${combinedEndTip}><strong>${fmtNum(Math.round(d(combinedEnd)))}</strong>${r.epfUnlocked ? '' : ' <span style="color:#a0a8a6;font-size:10px">(EPF locked)</span>'}</td>
         <td class="num"${combinedReturnTip}>${fmtNum(Math.round(d(combinedReturn)))}</td>
         <td class="num"${withdrawalTip}>${r.withdrawal > 0 ? fmtNum(Math.round(d(r.withdrawal))) : '—'}</td>
+        <td class="num ${availableAfterDebtClass}"${availableAfterDebtTip}>${fmtNum(Math.round(d(availableAfterDebt)))}</td>
         <td class="num ${netChangeClass}"${netChangeTip}>${fmtNum(Math.round(d(netChange)))}</td>
         <td class="num ${r.endDebt > 0 ? 'neg' : ''}"${debtEndTip}>${fmtNum(Math.round(d(r.endDebt)))}</td>
         <td class="num"${netWorthTip}>${fmtNum(Math.round(d(r.netWorth)))}</td>
@@ -1012,6 +1023,7 @@
     col_combined_end: { title: 'Combined P+EPF (end)', text: 'Total of portfolio and EPF at end of year.', formula: 'Combined = Portfolio (end) + EPF (end)\nNote: EPF is still treated as locked until age 60 for withdrawal rules.' },
     col_combined_return: { title: 'Combined return', text: 'Total growth from portfolio and EPF this year.', formula: 'Combined return = Portfolio growth + EPF growth' },
     col_withdrawal: { title: 'Withdrawal', text: 'Amount withdrawn this year based on the withdrawal rule.', formula: 'Before 60: (Start portfolio − Start debt) × Withdrawal rate\nFrom 60: (Start portfolio + Start EPF − Start debt) × Withdrawal rate\nApplied only when timing condition is met (after retirement / every year)' },
+    col_available_after_debt: { title: 'Available after debt', text: 'How much of the withdrawal remains after debt payments for the year.', formula: 'Available after debt = Withdrawal − Debt payment' },
     col_net_change: { title: 'Net change', text: 'How much the combined balance changed after returns and withdrawal.', formula: 'Net change = Combined return − Withdrawal' },
     col_debt_end: { title: 'Debt (end)', text: 'Total remaining debt across all debts at end of year.', formula: "For each debt: End debt = Start debt + Interest − Payment\nDebt (end) = sum of all debts' end balances" },
     col_net_worth: { title: 'Net worth', text: 'Total assets minus debt at end of year.', formula: 'Net worth = Portfolio (end) + EPF (end) − Debt (end)' },
@@ -1204,6 +1216,7 @@
         epf: d(nearest.endEPF),
         debt: d(nearest.endDebt)
       };
+      const availableAfterDebt = d(nearest.withdrawal - nearest.debtPayment);
 
       tip.innerHTML = `
         <div class="cht-title">Age ${nearest.age} (${nearest.year})</div>
@@ -1213,6 +1226,10 @@
             <span class="cht-val">${escapeHtml(fmtRM(valueMap[s.key]))}</span>
           </div>
         `).join('')}
+        <div class="cht-row">
+          <span class="cht-label"><span class="cht-dot" style="background:#7a8f6a"></span>Available after debt</span>
+          <span class="cht-val">${escapeHtml(fmtRM(availableAfterDebt))}</span>
+        </div>
       `;
       tip.classList.add('show');
       tip.setAttribute('aria-hidden', 'false');
