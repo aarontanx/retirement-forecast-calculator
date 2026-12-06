@@ -712,9 +712,9 @@
       const dailySpend = d(r.withdrawal) / 365;
 
       tr.innerHTML = `
-        <td>${r.year}</td>
-        <td>${r.age}</td>
-        <td><span class="phase-pill ${phaseClass}">${escapeHtml(phaseLabel)}</span></td>
+        <td class="sticky-col sticky-col-1"><span class="phase-pill ${phaseClass}">${escapeHtml(phaseLabel)}</span></td>
+        <td class="sticky-col sticky-col-2">${r.year}</td>
+        <td class="sticky-col sticky-col-3">${r.age}</td>
         <td class="num">${r.addEPF > 0 ? fmtNum(Math.round(d(r.addEPF))) : '—'}</td>
         <td class="num">${fmtNum(Math.round(d(r.epfGrowth)))}</td>
         <td class="num">${fmtNum(Math.round(d(r.endEPF)))}${r.epfUnlocked ? '' : ' <span style="color:#a0a8a6;font-size:10px">(locked)</span>'}</td>
@@ -917,7 +917,25 @@
     debt_balance: { title: 'Debt balance', text: 'Current outstanding amount for this debt.', formula: 'Total debt = sum of all debt balances' },
     debt_endYear: { title: 'Debt end year', text: 'Year the debt is expected to be fully paid.', formula: 'Payments stop after end year (or when balance reaches 0)' },
     debt_monthlyInstalment: { title: 'Monthly instalment', text: 'Fixed monthly payment amount.', formula: 'Annual payment = Monthly instalment × 12' },
-    debt_interestRate: { title: 'Debt interest rate', text: 'Annual interest rate for amortized debt mode.', formula: 'Annual payment is recalculated from remaining balance, rate, and remaining years' }
+    debt_interestRate: { title: 'Debt interest rate', text: 'Annual interest rate for amortized debt mode.', formula: 'Annual payment is recalculated from remaining balance, rate, and remaining years' },
+
+    // Table columns
+    col_year: { title: 'Year', text: 'Calendar year for this row.', formula: 'Year = Current year + (Age − Current age)' },
+    col_age: { title: 'Age', text: 'Your age in this projection year.', formula: 'Age = Current age + row index' },
+    col_phase: { title: 'Phase', text: 'Whether you are working, retired, or retired with EPF unlocked.', formula: 'Working when Age < Retirement age\nRetired when Age >= Retirement age\nEPF unlocked at Age >= 60' },
+    col_epf_contrib: { title: 'EPF contribution', text: 'Amount added to EPF this year (while working only).', formula: 'If working: Annual EPF addition\nIf retired: 0' },
+    col_epf_growth: { title: 'EPF growth', text: 'Return earned on EPF this year.', formula: 'EPF growth = (Start EPF + EPF contribution) × EPF growth rate' },
+    col_epf_end: { title: 'EPF (end)', text: 'EPF balance at end of year after contribution, growth, and any withdrawal (after age 60).', formula: 'End EPF = Start EPF + Contribution + Growth − EPF withdrawal (only when unlocked)' },
+    col_portfolio_contrib: { title: 'Portfolio contribution', text: 'Amount added to your portfolio this year (while working only).', formula: 'If working: Annual portfolio addition\nIf retired: 0' },
+    col_portfolio_growth: { title: 'Portfolio growth', text: 'Return earned on the portfolio this year.', formula: 'Portfolio growth = (Start portfolio + Portfolio contribution) × Portfolio growth rate' },
+    col_portfolio_end: { title: 'Portfolio (end)', text: 'Portfolio balance at end of year after contribution, growth, and withdrawal.', formula: 'End portfolio = Start portfolio + Contribution + Growth − Portfolio withdrawal' },
+    col_combined_end: { title: 'Combined P+EPF (end)', text: 'Total of portfolio and EPF at end of year.', formula: 'Combined = Portfolio (end) + EPF (end)\nNote: EPF is still treated as locked until age 60 for withdrawal rules.' },
+    col_combined_return: { title: 'Combined return', text: 'Total growth from portfolio and EPF this year.', formula: 'Combined return = Portfolio growth + EPF growth' },
+    col_withdrawal: { title: 'Withdrawal', text: 'Amount withdrawn this year based on the withdrawal rule.', formula: 'Before 60: (Start portfolio − Start debt) × Withdrawal rate\nFrom 60: (Start portfolio + Start EPF − Start debt) × Withdrawal rate\nApplied only when timing condition is met (after retirement / every year)' },
+    col_net_change: { title: 'Net change', text: 'How much the combined balance changed after returns and withdrawal.', formula: 'Net change = Combined return − Withdrawal' },
+    col_debt_end: { title: 'Debt (end)', text: 'Total remaining debt across all debts at end of year.', formula: "For each debt: End debt = Start debt + Interest − Payment\nDebt (end) = sum of all debts' end balances" },
+    col_net_worth: { title: 'Net worth', text: 'Total assets minus debt at end of year.', formula: 'Net worth = Portfolio (end) + EPF (end) − Debt (end)' },
+    col_spend_day: { title: 'Spend / day', text: "Daily spending equivalent of this year's withdrawal.", formula: 'Spend / day = Withdrawal / 365' }
   };
 
   let tooltipEl = null;
@@ -952,7 +970,8 @@
     const el = ensureTooltip();
     if (!tip || !el) return;
     tooltipTarget = target;
-    el.innerHTML = `<span class="tip-title">${escapeHtml(tip.title)}</span><span>${escapeHtml(tip.text)}</span>${tip.formula ? `<span class="tip-formula">${escapeHtml(tip.formula)}</span>` : ''}`;
+    const fmt = (str) => escapeHtml(str).replace(/\n/g, '<br>');
+    el.innerHTML = `<span class="tip-title">${fmt(tip.title)}</span><span>${fmt(tip.text)}</span>${tip.formula ? `<span class="tip-formula">${fmt(tip.formula)}</span>` : ''}`;
     el.classList.add('show');
     el.setAttribute('aria-hidden', 'false');
     // position after content renders
@@ -972,6 +991,23 @@
     if (el.id && TOOLTIPS[el.id]) return el.id;
     const debtField = el.getAttribute && el.getAttribute('data-debt-field');
     if (debtField && TOOLTIPS['debt_' + debtField]) return 'debt_' + debtField;
+    const tipKey = el.getAttribute && el.getAttribute('data-tip');
+    if (tipKey && TOOLTIPS[tipKey]) return tipKey;
+    return null;
+  }
+
+  function getTooltipTarget(eTarget) {
+    if (!eTarget || !eTarget.closest) return null;
+    const fieldEl = eTarget.closest('input, select, textarea');
+    if (fieldEl) {
+      const key = getTooltipKeyForElement(fieldEl);
+      if (key) return { el: fieldEl, key };
+    }
+    const tipEl = eTarget.closest('[data-tip]');
+    if (tipEl) {
+      const key = getTooltipKeyForElement(tipEl);
+      if (key) return { el: tipEl, key };
+    }
     return null;
   }
 
@@ -986,40 +1022,28 @@
     });
 
     function handleEnter(e) {
-      const target = e.target.closest('input, select, textarea');
-      if (!target) return;
-      const key = getTooltipKeyForElement(target);
-      if (key) showTooltip(target, key);
+      const found = getTooltipTarget(e.target);
+      if (found) showTooltip(found.el, found.key);
     }
     function handleLeave(e) {
-      const target = e.target.closest('input, select, textarea');
-      if (!target) return;
-      const key = getTooltipKeyForElement(target);
-      if (key && tooltipTarget === target) hideTooltip();
+      const found = getTooltipTarget(e.target);
+      if (!found) return;
+      // For mouseout, make sure we're actually leaving the tooltip target
+      if (e.type === 'mouseout') {
+        const related = e.relatedTarget && e.relatedTarget.closest ? e.relatedTarget.closest('[data-tip], input, select, textarea') : null;
+        if (related === found.el) return;
+      }
+      if (tooltipTarget === found.el) hideTooltip();
     }
 
     document.addEventListener('focusin', handleEnter);
     document.addEventListener('focusout', handleLeave);
-    document.addEventListener('mouseover', (e) => {
-      const target = e.target.closest('input, select, textarea');
-      if (!target) return;
-      const key = getTooltipKeyForElement(target);
-      if (key) showTooltip(target, key);
-    });
-    document.addEventListener('mouseout', (e) => {
-      const target = e.target.closest('input, select, textarea');
-      if (!target) return;
-      const related = e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('input, select, textarea');
-      if (related === target) return;
-      const key = getTooltipKeyForElement(target);
-      if (key) hideTooltip();
-    });
+    document.addEventListener('mouseover', handleEnter);
+    document.addEventListener('mouseout', handleLeave);
     // "Hold" support: show on pointerdown too
     document.addEventListener('pointerdown', (e) => {
-      const target = e.target.closest('input, select, textarea');
-      if (!target) return;
-      const key = getTooltipKeyForElement(target);
-      if (key) showTooltip(target, key);
+      const found = getTooltipTarget(e.target);
+      if (found) showTooltip(found.el, found.key);
     });
     window.addEventListener('scroll', hideTooltip, true);
     window.addEventListener('resize', () => { if (tooltipTarget) positionTooltip(tooltipTarget); });
