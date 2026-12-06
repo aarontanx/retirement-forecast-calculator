@@ -725,6 +725,15 @@ input[type="number"] {
   color: var(--ink);
   border-bottom-color: #5f7d77;
 }
+.forecast-table td[data-calc-title] {
+  cursor: help;
+}
+.forecast-table td[data-calc-title]:hover {
+  background: rgba(31, 122, 106, 0.06);
+}
+.forecast-table tbody tr:hover td[data-calc-title]:hover {
+  background: rgba(31, 122, 106, 0.09);
+}
 
 .neg { color: #c25252; }
 .pos { color: #2a7a62; }

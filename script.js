@@ -694,6 +694,13 @@
     const tbody = ui.forecastBody;
     const frag = document.createDocumentFragment();
 
+    const rm = (v) => fmtRM(Math.round(v));
+    const rmn = (v) => fmtNum(Math.round(v));
+    const tipAttrs = (title, text, formula) => ` data-calc-title="${escapeHtml(title)}" data-calc-text="${escapeHtml(text)}" data-calc-formula="${escapeHtml(formula)}"`;
+    const realNote = (yearIndex) => (state.displayMode === 'real' && state.inflationEnabled)
+      ? `\nDisplayed as today's RM: nominal ÷ (1 + ${(state.inflationRate * 100).toFixed(2)}%)^${yearIndex}`
+      : '';
+
     rows.forEach((r) => {
       const tr = document.createElement('tr');
       if (r.age === state.retireAge) tr.classList.add('row-retire');
@@ -701,33 +708,106 @@
       if (r.isRetired && r.accessibleEnd <= 0 && r.withdrawal > 0) tr.classList.add('row-depleted');
 
       const d = (v) => displayValue(v, r.index, state);
-
       const phaseClass = r.isWorking ? 'working' : (r.epfUnlocked ? 'epf' : 'retired');
       const phaseLabel = r.isWorking ? 'Working' : (r.epfUnlocked ? 'Retired (60+)' : 'Retired');
 
-      const combinedEnd = d(r.endPortfolio + r.endEPF);
-      const combinedReturn = d(r.portfolioGrowth + r.epfGrowth);
-      const netChange = combinedReturn - d(r.withdrawal);
+      const combinedEnd = r.endPortfolio + r.endEPF;
+      const combinedReturn = r.portfolioGrowth + r.epfGrowth;
+      const netChange = combinedReturn - r.withdrawal;
       const netChangeClass = netChange >= 0 ? 'pos' : 'neg';
-      const dailySpend = d(r.withdrawal) / 365;
+      const dailySpend = r.withdrawal / 365;
+
+      const phaseTip = tipAttrs(
+        `Phase (age ${r.age})`,
+        r.isWorking ? 'Working year: contributions are added and growth is applied.' : (r.epfUnlocked ? 'Retired year and EPF is unlocked (age 60+).' : 'Retired year: EPF is still locked until age 60.'),
+        `Age ${r.age} ${r.isWorking ? '<' : '>='} retirement age ${state.retireAge}\nEPF unlocked: ${r.epfUnlocked ? 'yes (age >= 60)' : 'no (age < 60)'}`
+      );
+      const yearTip = tipAttrs('Year', `Projection year for age ${r.age}.`, `Year = ${state.currentYear} + (${r.age} − ${state.currentAge}) = ${r.year}`);
+      const ageTip = tipAttrs('Age', `Your age in this row.`, `Age = ${state.currentAge} + ${r.index} = ${r.age}`);
+
+      const epfContribTip = tipAttrs(
+        'EPF contribution',
+        r.isWorking ? 'Annual EPF addition for a working year.' : 'No contribution because this is a retired year.',
+        r.isWorking ? `Contribution = ${rm(state.annualEPFAdd)}${realNote(r.index)}` : `Contribution = RM 0 (retired)${realNote(r.index)}`
+      );
+      const epfGrowthTip = tipAttrs(
+        'EPF growth',
+        'Growth applied to start EPF plus this year’s contribution.',
+        `(${rm(r.startEPF)} + ${rm(r.addEPF)}) × ${(state.epfGrowthRate * 100).toFixed(2)}% = ${rm(r.epfGrowth)}${realNote(r.index)}`
+      );
+      const epfEndTip = tipAttrs(
+        'EPF (end)',
+        r.epfUnlocked ? 'End EPF after contribution, growth, and any EPF withdrawal.' : 'End EPF after contribution and growth. EPF is locked (no withdrawal) before age 60.',
+        `${rm(r.startEPF)} + ${rm(r.addEPF)} + ${rm(r.epfGrowth)} − ${rm(r.epfWithdraw)} = ${rm(r.endEPF)}${realNote(r.index)}`
+      );
+      const portContribTip = tipAttrs(
+        'Portfolio contribution',
+        r.isWorking ? 'Annual portfolio addition for a working year.' : 'No contribution because this is a retired year.',
+        r.isWorking ? `Contribution = ${rm(state.annualPortfolioAdd)}${realNote(r.index)}` : `Contribution = RM 0 (retired)${realNote(r.index)}`
+      );
+      const portGrowthTip = tipAttrs(
+        'Portfolio growth',
+        'Growth applied to start portfolio plus this year’s contribution.',
+        `(${rm(r.startPortfolio)} + ${rm(r.addPortfolio)}) × ${(state.portfolioGrowthRate * 100).toFixed(2)}% = ${rm(r.portfolioGrowth)}${realNote(r.index)}`
+      );
+      const portEndTip = tipAttrs(
+        'Portfolio (end)',
+        'End portfolio after contribution, growth, and withdrawal taken from portfolio.',
+        `${rm(r.startPortfolio)} + ${rm(r.addPortfolio)} + ${rm(r.portfolioGrowth)} − ${rm(r.portfolioWithdraw)} = ${rm(r.endPortfolio)}${realNote(r.index)}`
+      );
+      const combinedEndTip = tipAttrs(
+        'Combined P+EPF (end)',
+        'Portfolio end plus EPF end.',
+        `${rm(r.endPortfolio)} + ${rm(r.endEPF)} = ${rm(combinedEnd)}${realNote(r.index)}`
+      );
+      const combinedReturnTip = tipAttrs(
+        'Combined return',
+        'Portfolio growth plus EPF growth.',
+        `${rm(r.portfolioGrowth)} + ${rm(r.epfGrowth)} = ${rm(combinedReturn)}${realNote(r.index)}`
+      );
+      const withdrawalTip = tipAttrs(
+        'Withdrawal',
+        r.withdrawal > 0 ? 'Withdrawal taken from the start-of-year accessible pool.' : 'No withdrawal this year (timing/rule resulted in RM 0).',
+        `Accessible pool = ${r.epfUnlocked ? `${rm(r.startPortfolio)} + ${rm(r.startEPF)} − ${rm(r.startDebt)}` : `${rm(r.startPortfolio)} − ${rm(r.startDebt)}`} = ${rm(r.accessiblePoolStart)}\nWithdrawal = ${rm(r.accessiblePoolStart)} × ${(state.withdrawalRate * 100).toFixed(2)}% = ${rm(r.accessiblePoolStart * state.withdrawalRate)}\nApplied: ${rm(r.withdrawal)} (from portfolio ${rm(r.portfolioWithdraw)}${r.epfUnlocked ? `, from EPF ${rm(r.epfWithdraw)}` : ', EPF locked'})${r.unmetWithdrawal > 0 ? `\nUnmet: ${rm(r.unmetWithdrawal)}` : ''}${realNote(r.index)}`
+      );
+      const netChangeTip = tipAttrs(
+        'Net change',
+        'Combined return minus withdrawal.',
+        `${rm(combinedReturn)} − ${rm(r.withdrawal)} = ${rm(netChange)}${realNote(r.index)}`
+      );
+      const debtEndTip = tipAttrs(
+        'Debt (end)',
+        'Total remaining debt across all debts at end of year.',
+        `Start debt: ${rm(r.startDebt)}\nDebt payment: ${rm(r.debtPayment)}${r.debtInterest > 0 ? `\nInterest: ${rm(r.debtInterest)}` : ''}\nEnd debt: ${rm(r.endDebt)}${realNote(r.index)}`
+      );
+      const netWorthTip = tipAttrs(
+        'Net worth',
+        'Portfolio plus EPF minus debt.',
+        `${rm(r.endPortfolio)} + ${rm(r.endEPF)} − ${rm(r.endDebt)} = ${rm(r.netWorth)}${realNote(r.index)}`
+      );
+      const spendDayTip = tipAttrs(
+        'Spend / day',
+        'Daily equivalent of this year’s withdrawal.',
+        r.withdrawal > 0 ? `${rm(r.withdrawal)} ÷ 365 = ${rm(dailySpend)}${realNote(r.index)}` : `No withdrawal this year${realNote(r.index)}`
+      );
 
       tr.innerHTML = `
-        <td class="sticky-col sticky-col-1"><span class="phase-pill ${phaseClass}">${escapeHtml(phaseLabel)}</span></td>
-        <td class="sticky-col sticky-col-2">${r.year}</td>
-        <td class="sticky-col sticky-col-3">${r.age}</td>
-        <td class="num">${r.addEPF > 0 ? fmtNum(Math.round(d(r.addEPF))) : '—'}</td>
-        <td class="num">${fmtNum(Math.round(d(r.epfGrowth)))}</td>
-        <td class="num">${fmtNum(Math.round(d(r.endEPF)))}${r.epfUnlocked ? '' : ' <span style="color:#a0a8a6;font-size:10px">(locked)</span>'}</td>
-        <td class="num">${r.addPortfolio > 0 ? fmtNum(Math.round(d(r.addPortfolio))) : '—'}</td>
-        <td class="num">${fmtNum(Math.round(d(r.portfolioGrowth)))}</td>
-        <td class="num">${fmtNum(Math.round(d(r.endPortfolio)))}</td>
-        <td class="num"><strong>${fmtNum(Math.round(combinedEnd))}</strong>${r.epfUnlocked ? '' : ' <span style="color:#a0a8a6;font-size:10px">(EPF locked)</span>'}</td>
-        <td class="num">${fmtNum(Math.round(combinedReturn))}</td>
-        <td class="num">${r.withdrawal > 0 ? fmtNum(Math.round(d(r.withdrawal))) : '—'}</td>
-        <td class="num ${netChangeClass}">${fmtNum(Math.round(netChange))}</td>
-        <td class="num ${r.endDebt > 0 ? 'neg' : ''}">${fmtNum(Math.round(d(r.endDebt)))}</td>
-        <td class="num">${fmtNum(Math.round(d(r.netWorth)))}</td>
-        <td class="num">${r.withdrawal > 0 ? fmtNum(Math.round(dailySpend)) : '—'}</td>
+        <td class="sticky-col sticky-col-1"${phaseTip}><span class="phase-pill ${phaseClass}">${escapeHtml(phaseLabel)}</span></td>
+        <td class="sticky-col sticky-col-2"${yearTip}>${r.year}</td>
+        <td class="sticky-col sticky-col-3"${ageTip}>${r.age}</td>
+        <td class="num"${epfContribTip}>${r.addEPF > 0 ? fmtNum(Math.round(d(r.addEPF))) : '—'}</td>
+        <td class="num"${epfGrowthTip}>${fmtNum(Math.round(d(r.epfGrowth)))}</td>
+        <td class="num"${epfEndTip}>${fmtNum(Math.round(d(r.endEPF)))}${r.epfUnlocked ? '' : ' <span style="color:#a0a8a6;font-size:10px">(locked)</span>'}</td>
+        <td class="num"${portContribTip}>${r.addPortfolio > 0 ? fmtNum(Math.round(d(r.addPortfolio))) : '—'}</td>
+        <td class="num"${portGrowthTip}>${fmtNum(Math.round(d(r.portfolioGrowth)))}</td>
+        <td class="num"${portEndTip}>${fmtNum(Math.round(d(r.endPortfolio)))}</td>
+        <td class="num"${combinedEndTip}><strong>${fmtNum(Math.round(d(combinedEnd)))}</strong>${r.epfUnlocked ? '' : ' <span style="color:#a0a8a6;font-size:10px">(EPF locked)</span>'}</td>
+        <td class="num"${combinedReturnTip}>${fmtNum(Math.round(d(combinedReturn)))}</td>
+        <td class="num"${withdrawalTip}>${r.withdrawal > 0 ? fmtNum(Math.round(d(r.withdrawal))) : '—'}</td>
+        <td class="num ${netChangeClass}"${netChangeTip}>${fmtNum(Math.round(d(netChange)))}</td>
+        <td class="num ${r.endDebt > 0 ? 'neg' : ''}"${debtEndTip}>${fmtNum(Math.round(d(r.endDebt)))}</td>
+        <td class="num"${netWorthTip}>${fmtNum(Math.round(d(r.netWorth)))}</td>
+        <td class="num"${spendDayTip}>${r.withdrawal > 0 ? fmtNum(Math.round(d(dailySpend))) : '—'}</td>
       `;
       frag.appendChild(tr);
     });
@@ -965,13 +1045,16 @@
     el.style.top = top + 'px';
   }
 
-  function showTooltip(target, key) {
-    const tip = TOOLTIPS[key];
+  function showTooltip(target, keyOrTip) {
+    const tip = (keyOrTip && typeof keyOrTip === 'object') ? keyOrTip : TOOLTIPS[keyOrTip];
     const el = ensureTooltip();
     if (!tip || !el) return;
     tooltipTarget = target;
-    const fmt = (str) => escapeHtml(str).replace(/\n/g, '<br>');
-    el.innerHTML = `<span class="tip-title">${fmt(tip.title)}</span><span>${fmt(tip.text)}</span>${tip.formula ? `<span class="tip-formula">${fmt(tip.formula)}</span>` : ''}`;
+    const fmt = (str) => escapeHtml(String(str || '')).replace(/\n/g, '<br>');
+    const title = tip.title ? `<span class="tip-title">${fmt(tip.title)}</span>` : '';
+    const text = tip.text ? `<span>${fmt(tip.text)}</span>` : '';
+    const formula = tip.formula ? `<span class="tip-formula">${fmt(tip.formula)}</span>` : '';
+    el.innerHTML = `${title}${text}${formula}`;
     el.classList.add('show');
     el.setAttribute('aria-hidden', 'false');
     // position after content renders
@@ -996,12 +1079,27 @@
     return null;
   }
 
+  function getDynamicTip(el) {
+    if (!el || !el.getAttribute) return null;
+    const title = el.getAttribute('data-calc-title');
+    const text = el.getAttribute('data-calc-text');
+    const formula = el.getAttribute('data-calc-formula');
+    if (!title && !text && !formula) return null;
+    return { title: title || '', text: text || '', formula: formula || '' };
+  }
+
   function getTooltipTarget(eTarget) {
     if (!eTarget || !eTarget.closest) return null;
     const fieldEl = eTarget.closest('input, select, textarea');
     if (fieldEl) {
       const key = getTooltipKeyForElement(fieldEl);
       if (key) return { el: fieldEl, key };
+    }
+    // Dynamic calc tooltip (table cells) takes priority for data-calc-* elements
+    const calcEl = eTarget.closest('[data-calc-title]');
+    if (calcEl) {
+      const tip = getDynamicTip(calcEl);
+      if (tip) return { el: calcEl, tip };
     }
     const tipEl = eTarget.closest('[data-tip]');
     if (tipEl) {
@@ -1023,7 +1121,7 @@
 
     function handleEnter(e) {
       const found = getTooltipTarget(e.target);
-      if (found) showTooltip(found.el, found.key);
+      if (found) showTooltip(found.el, found.tip || found.key);
     }
     function handleLeave(e) {
       const found = getTooltipTarget(e.target);
@@ -1043,7 +1141,7 @@
     // "Hold" support: show on pointerdown too
     document.addEventListener('pointerdown', (e) => {
       const found = getTooltipTarget(e.target);
-      if (found) showTooltip(found.el, found.key);
+      if (found) showTooltip(found.el, found.tip || found.key);
     });
     window.addEventListener('scroll', hideTooltip, true);
     window.addEventListener('resize', () => { if (tooltipTarget) positionTooltip(tooltipTarget); });
@@ -1171,15 +1269,27 @@
     ui.debtHint.textContent = describeDebt(state);
   }
 
-  function recalc() {
-    // Clamp/sync basics
-    const curAge = clamp(Math.round(num(inputs.currentAge)), 18, 90);
-    const retAge = clamp(Math.round(num(inputs.retireAge)), curAge, 100);
-    inputs.retireAge.value = retAge;
-    const planUntil = clamp(Math.round(num(inputs.planUntilAge)), retAge, 120);
-    inputs.planUntilAge.value = planUntil;
-    // keep retire year in sync
-    inputs.retireYear.value = Math.round(num(inputs.currentYear)) + (retAge - curAge);
+  function recalc(opts) {
+    const options = Object.assign({ syncRetireYear: true, normalize: false }, opts || {});
+
+    if (options.normalize) {
+      const curAge = clamp(Math.round(num(inputs.currentAge)), 18, 90);
+      inputs.currentAge.value = curAge;
+      const retAge = clamp(Math.round(num(inputs.retireAge)), curAge, 100);
+      inputs.retireAge.value = retAge;
+      const planUntil = clamp(Math.round(num(inputs.planUntilAge)), retAge, 120);
+      inputs.planUntilAge.value = planUntil;
+    }
+
+    // keep retire year in sync (unless user is editing retire year directly)
+    if (options.syncRetireYear) {
+      const curAge = clamp(Math.round(num(inputs.currentAge)), 18, 90);
+      const curYear = Math.round(num(inputs.currentYear));
+      const retAge = clamp(Math.round(num(inputs.retireAge)), curAge, 100);
+      if (Number.isFinite(curAge) && Number.isFinite(curYear) && Number.isFinite(retAge)) {
+        inputs.retireYear.value = curYear + (retAge - curAge);
+      }
+    }
 
     const state = readState();
     updateHints(state);
@@ -1197,18 +1307,38 @@
     const allInputs = Object.values(inputs);
     allInputs.forEach((el) => {
       el.addEventListener('input', (e) => {
-        if (e.target === inputs.currentAge || e.target === inputs.currentYear) {
-          syncRetireYearFromAge();
-        } else if (e.target === inputs.retireAge) {
-          syncRetireYearFromAge();
-        } else if (e.target === inputs.retireYear) {
+        const t = e.target;
+        if (t === inputs.retireYear) {
           syncRetireAgeFromYear();
+          recalc({ syncRetireYear: false });
+          return;
+        }
+        if (t === inputs.currentAge || t === inputs.currentYear || t === inputs.retireAge) {
+          syncRetireYearFromAge();
         }
         recalc();
       });
-      el.addEventListener('change', () => {
-        // normalize on change
-        if (inputs.currentAge.value) inputs.currentAge.value = clamp(Math.round(num(inputs.currentAge)), 18, 90);
+      el.addEventListener('change', (e) => {
+        const t = e.target;
+        // Normalize on blur/change so typing isn't interrupted.
+        if (t === inputs.currentAge) inputs.currentAge.value = clamp(Math.round(num(inputs.currentAge)), 18, 90);
+        if (t === inputs.retireAge) {
+          const curAge = clamp(Math.round(num(inputs.currentAge)), 18, 90);
+          inputs.retireAge.value = clamp(Math.round(num(inputs.retireAge)), curAge, 100);
+        }
+        if (t === inputs.planUntilAge) {
+          const curAge = clamp(Math.round(num(inputs.currentAge)), 18, 90);
+          const retAge = clamp(Math.round(num(inputs.retireAge)), curAge, 100);
+          inputs.planUntilAge.value = clamp(Math.round(num(inputs.planUntilAge)), retAge, 120);
+        }
+        if (t === inputs.retireYear) {
+          syncRetireAgeFromYear();
+          recalc({ syncRetireYear: false, normalize: false });
+          return;
+        }
+        if (t === inputs.currentAge || t === inputs.currentYear || t === inputs.retireAge) {
+          syncRetireYearFromAge();
+        }
         recalc();
       });
     });
