@@ -783,7 +783,7 @@
       const availableAfterDebtTip = tipAttrs(
         'Available after debt',
         'Withdrawal minus debt payments for this year (what is left to spend after servicing debt).',
-        `${rm(r.withdrawal)} − ${rm(r.debtPayment)} = ${rm(availableAfterDebt)}${realNote(r.index)}`
+        `${rm(r.withdrawal)} − ${rm(r.debtPayment)} = ${rm(availableAfterDebt)}\nPer month: ${rm(availableAfterDebt / 12)}${realNote(r.index)}`
       );
       const netChangeTip = tipAttrs(
         'Net change',
@@ -1224,6 +1224,7 @@
         debt: d(nearest.endDebt)
       };
       const availableAfterDebt = d(nearest.withdrawal - nearest.debtPayment);
+      const availableAfterDebtMonthly = availableAfterDebt / 12;
 
       tip.innerHTML = `
         <div class="cht-title">Age ${nearest.age} (${nearest.year})</div>
@@ -1236,6 +1237,10 @@
         <div class="cht-row">
           <span class="cht-label"><span class="cht-dot" style="background:#7a8f6a"></span>Available after debt</span>
           <span class="cht-val">${escapeHtml(fmtRM(availableAfterDebt))}</span>
+        </div>
+        <div class="cht-row">
+          <span class="cht-label"><span class="cht-dot" style="background:#7a8f6a"></span>Available / month</span>
+          <span class="cht-val">${escapeHtml(fmtRM(availableAfterDebtMonthly))}</span>
         </div>
       `;
       tip.classList.add('show');
