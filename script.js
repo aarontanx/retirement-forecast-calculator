@@ -814,10 +814,16 @@
         'Portfolio growth plus EPF growth.',
         `${rm(r.portfolioGrowth)} + ${rm(r.epfGrowth)} = ${rm(combinedReturn)}${realNote(r.index)}`
       );
+      const withdrawalBase = r.startPortfolio + (r.epfUnlocked ? r.startEPF : 0);
+      const withdrawalPct = withdrawalBase > 0 ? (r.withdrawal / withdrawalBase) * 100 : 0;
+      const minMonthlySpend = Math.max(4000, state.targetSpendingMonthly || 0);
+      const minAnnualSpend = minMonthlySpend * 12;
+      const pctWithdrawal = r.accessiblePoolStart * state.withdrawalRate;
+      const spendingNeed = Math.max(minAnnualSpend, pctWithdrawal);
       const withdrawalTip = tipAttrs(
         'Withdrawal',
-        r.withdrawal > 0 ? 'Withdrawal taken from the start-of-year accessible pool.' : 'No withdrawal this year (timing/rule resulted in RM 0).',
-        `Accessible pool = ${r.epfUnlocked ? `${rm(r.startPortfolio)} + ${rm(r.startEPF)} − ${rm(r.startDebt)}` : `${rm(r.startPortfolio)} − ${rm(r.startDebt)}`} = ${rm(r.accessiblePoolStart)}\nWithdrawal = ${rm(r.accessiblePoolStart)} × ${(state.withdrawalRate * 100).toFixed(2)}% = ${rm(r.accessiblePoolStart * state.withdrawalRate)}\nApplied: ${rm(r.withdrawal)} (from portfolio ${rm(r.portfolioWithdraw)}${r.epfUnlocked ? `, from EPF ${rm(r.epfWithdraw)}` : ', EPF locked'})${r.unmetWithdrawal > 0 ? `\nUnmet: ${rm(r.unmetWithdrawal)}` : ''}${realNote(r.index)}`
+        r.withdrawal > 0 ? 'Withdrawal taken from portfolio (and EPF after 60) to cover spending + required debt.' : 'No withdrawal this year (timing/rule resulted in RM 0).',
+        `Accessible pool (start) = ${r.epfUnlocked ? `${rm(r.startPortfolio)} + ${rm(r.startEPF)} − ${rm(r.startDebt)}` : `${rm(r.startPortfolio)} − ${rm(r.startDebt)}`} = ${rm(r.accessiblePoolStart)}\nSpending need = max(min RM 4,000/mo, target RM ${fmtNum(minMonthlySpend)}/mo, ${ (state.withdrawalRate*100).toFixed(2) }% of pool) = ${rm(spendingNeed)}\nDebt payment included = ${rm(r.debtPayment)}\nTotal withdrawal = ${rm(spendingNeed)} + ${rm(r.debtPayment)} = ${rm(r.withdrawal)}\n% of portfolio${r.epfUnlocked ? '+EPF' : ''} base (${rm(withdrawalBase)}) = ${withdrawalPct.toFixed(2)}%\nApplied: portfolio ${rm(r.portfolioWithdraw)}${r.epfUnlocked ? `, EPF ${rm(r.epfWithdraw)}` : ', EPF locked'}${r.unmetWithdrawal > 0 ? `\nUnmet: ${rm(r.unmetWithdrawal)}` : ''}${realNote(r.index)}`
       );
       const availableAfterDebtTip = tipAttrs(
         'Available after debt',
@@ -857,7 +863,7 @@
         <td class="num"${portEndTip}>${fmtNum(Math.round(d(r.endPortfolio)))}</td>
         <td class="num"${combinedEndTip}><strong>${fmtNum(Math.round(d(combinedEnd)))}</strong>${r.epfUnlocked ? '' : ' <span style="color:#a0a8a6;font-size:10px">(EPF locked)</span>'}</td>
         <td class="num"${combinedReturnTip}>${fmtNum(Math.round(d(combinedReturn)))}</td>
-        <td class="num"${withdrawalTip}>${r.withdrawal > 0 ? fmtNum(Math.round(d(r.withdrawal))) : '—'}</td>
+        <td class="num"${withdrawalTip}>${r.withdrawal > 0 ? `${fmtNum(Math.round(d(r.withdrawal)))} <span style="color:#7a8789;font-size:10px">(${withdrawalPct.toFixed(1)}%)</span>` : '—'}</td>
         <td class="num ${availableAfterDebtClass}"${availableAfterDebtTip}>${fmtNum(Math.round(d(availableAfterDebt)))}</td>
         <td class="num ${netChangeClass}"${netChangeTip}>${fmtNum(Math.round(d(netChange)))}</td>
         <td class="num ${r.endDebt > 0 ? 'neg' : ''}"${debtEndTip}>${fmtNum(Math.round(d(r.endDebt)))}</td>
