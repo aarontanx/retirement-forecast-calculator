@@ -434,7 +434,13 @@
           }
         } else {
           const shouldWithdraw = (state.withdrawalTiming === 'everyYear') || isRetired;
-          withdrawal = shouldWithdraw ? (accessiblePoolStart * state.withdrawalRate) : 0;
+          const minMonthlySpend = Math.max(4000, state.targetSpendingMonthly || 0);
+          const minAnnualSpend = minMonthlySpend * 12;
+          const pctWithdrawal = accessiblePoolStart * state.withdrawalRate;
+          const spendingNeed = Math.max(minAnnualSpend, pctWithdrawal);
+          // Required debt payment must also be funded from portfolio/investment when withdrawing.
+          const debtNeed = shouldWithdraw ? debtPayment : 0;
+          withdrawal = shouldWithdraw ? (spendingNeed + debtNeed) : 0;
         }
       }
 
@@ -455,18 +461,20 @@
       let endPortfolio = startPortfolio + addPortfolio + portfolioGrowth - portfolioWithdraw;
       let endEPF = startEPF + addEPF + epfGrowth - epfWithdraw;
 
-      // If withdrawal/cash available is insufficient to pay debt during retirement, deduct shortfall from principal.
-      // During working years, debt payments are assumed to be covered by income/cashflow (already reflected in inputs).
+      // Debt payment is included in withdrawal when withdrawals apply.
       let debtPaidFromWithdrawal = 0;
       let debtShortfallFromPortfolio = 0;
       let debtShortfallFromEPF = 0;
       let unmetDebtPayment = 0;
-      if (!isWorking && !isStartYear) {
+      if (!isStartYear) {
         debtPaidFromWithdrawal = Math.min(withdrawal, debtPayment);
-        let debtShortfall = Math.max(0, debtPayment - debtPaidFromWithdrawal);
-        debtShortfallFromPortfolio = Math.min(Math.max(0, endPortfolio), debtShortfall);
-        endPortfolio -= debtShortfallFromPortfolio;
-        debtShortfall -= debtShortfallFromPortfolio;
+        const debtAlreadyCovered = debtPaidFromWithdrawal;
+        let debtShortfall = Math.max(0, debtPayment - debtAlreadyCovered);
+        if (debtShortfall > 0) {
+          debtShortfallFromPortfolio = Math.min(Math.max(0, endPortfolio), debtShortfall);
+          endPortfolio -= debtShortfallFromPortfolio;
+          debtShortfall -= debtShortfallFromPortfolio;
+        }
         if (debtShortfall > 0 && epfUnlocked) {
           debtShortfallFromEPF = Math.min(Math.max(0, endEPF), debtShortfall);
           endEPF -= debtShortfallFromEPF;
@@ -474,7 +482,7 @@
         }
         unmetDebtPayment = Math.max(0, debtShortfall);
       } else {
-        debtPaidFromWithdrawal = Math.min(withdrawal, debtPayment);
+        debtPaidFromWithdrawal = 0;
       }
 
       const endDebt = debtEnd;
