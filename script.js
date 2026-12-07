@@ -39,6 +39,7 @@
     capEnabled: false,
     capStartAge: 60,
     capMonthlyAmount: 7000,
+    capAmountMode: 'nominal',
     displayMode: 'nominal',
     debts: [
       { name: 'Home loan', mode: 'monthly', balance: 150000, monthlyInstalment: 1800, interestRate: 4.5, endYear: 2035 },
@@ -67,7 +68,8 @@
     targetSpendingMonthly: $('targetSpendingMonthly'),
     inflationRate: $('inflationRate'),
     capStartAge: $('capStartAge'),
-    capMonthlyAmount: $('capMonthlyAmount')
+    capMonthlyAmount: $('capMonthlyAmount'),
+    capAmountMode: $('capAmountMode')
   };
 
   const ui = {
@@ -317,6 +319,7 @@
       capEnabled,
       capStartAge: Math.round(num(inputs.capStartAge)),
       capMonthlyAmount: Math.max(0, num(inputs.capMonthlyAmount)),
+      capAmountMode: inputs.capAmountMode && inputs.capAmountMode.value === 'real' ? 'real' : 'nominal',
       displayMode
     };
   }
@@ -452,7 +455,11 @@
           let spendingNeed = Math.max(minAnnualSpend, pctWithdrawal);
           // Optional cap: limit monthly spending from a chosen age onward.
           if (state.capEnabled && age >= state.capStartAge) {
-            spendingNeed = Math.min(spendingNeed, Math.max(0, state.capMonthlyAmount) * 12);
+            let capAnnual = Math.max(0, state.capMonthlyAmount) * 12;
+            if (state.capAmountMode === 'real') {
+              capAnnual = capAnnual * Math.pow(1 + state.inflationRate, i);
+            }
+            spendingNeed = Math.min(spendingNeed, capAnnual);
           }
           // Required debt payment must also be funded from portfolio/investment when withdrawing.
           const debtNeed = shouldWithdraw ? debtPayment : 0;
@@ -869,12 +876,16 @@
       let spendingNeed = Math.max(minAnnualSpend, pctWithdrawal);
       let capNote = '';
       if (state.capEnabled && r.age >= state.capStartAge) {
-        const capAnnual = Math.max(0, state.capMonthlyAmount) * 12;
+        let capAnnual = Math.max(0, state.capMonthlyAmount) * 12;
+        const capModeLabel = state.capAmountMode === 'real' ? "today's RM (inflation-adjusted)" : 'nominal';
+        if (state.capAmountMode === 'real') {
+          capAnnual = capAnnual * Math.pow(1 + state.inflationRate, r.index);
+        }
         if (capAnnual < spendingNeed) {
-          capNote = `\nCap applied (from age ${state.capStartAge}): ${rm(spendingNeed)} -> ${rm(capAnnual)}`;
+          capNote = `\nCap applied (from age ${state.capStartAge}, ${capModeLabel}): ${rm(spendingNeed)} -> ${rm(capAnnual)}`;
           spendingNeed = capAnnual;
         } else {
-          capNote = `\nCap enabled (from age ${state.capStartAge}) but not binding (${rm(capAnnual)}/yr >= ${rm(spendingNeed)}/yr)`;
+          capNote = `\nCap enabled (from age ${state.capStartAge}, ${capModeLabel}) but not binding (${rm(capAnnual)}/yr >= ${rm(spendingNeed)}/yr)`;
         }
       }
       const withdrawalTip = tipAttrs(

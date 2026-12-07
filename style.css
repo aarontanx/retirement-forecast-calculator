@@ -1088,3 +1088,10 @@ input[type="number"] {
 .sub-panel-fields.hidden {
   display: none !important;
 }
+
+.sub-panel-copy { flex: 1 1 220px; min-width: 0; }
+.sub-panel-toggle { flex: 0 0 auto; align-self: flex-start; }
+.sub-panel-fields { margin-top: 2px; }
+@media (max-width: 700px) {
+  .sub-panel-head { align-items: flex-start; }
+}
