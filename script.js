@@ -883,6 +883,16 @@
         r.withdrawal > 0 ? `${rm(availableAfterDebt)} ÷ 365 = ${rm(d(availableAfterDebt) / 365)}${realNote(r.index)}` : `No withdrawal this year${realNote(r.index)}`
       );
 
+      const prev = rows[r.index - 1];
+      function trendArrow(curr, prevVal) {
+        if (!prev) return '';
+        if (curr > prevVal + 0.5) return ' <span style="color:#1f8f5f;font-size:11px" title="Up from previous year">▲</span>';
+        if (curr < prevVal - 0.5) return ' <span style="color:#d45a5a;font-size:11px" title="Down from previous year">▼</span>';
+        return ' <span style="color:#9aa5a3;font-size:11px" title="No change">●</span>';
+      }
+      const portfolioTrend = trendArrow(r.endPortfolio, prev ? prev.endPortfolio : 0);
+      const combinedTrend = trendArrow(combinedEnd, prev ? (prev.endPortfolio + prev.endEPF) : 0);
+
       tr.innerHTML = `
         <td class="sticky-col sticky-col-1"${phaseTip}><span class="phase-pill ${phaseClass}">${escapeHtml(phaseLabel)}</span></td>
         <td class="sticky-col sticky-col-2"${yearTip}>${r.year}</td>
@@ -892,8 +902,8 @@
         <td class="num"${epfEndTip}>${fmtNum(Math.round(d(r.endEPF)))}${r.epfUnlocked ? '' : ' <span style="color:#a0a8a6;font-size:10px">(locked)</span>'}</td>
         <td class="num"${portContribTip}>${r.addPortfolio > 0 ? fmtNum(Math.round(d(r.addPortfolio))) : '—'}</td>
         <td class="num"${portGrowthTip}>${fmtNum(Math.round(d(r.portfolioGrowth)))}</td>
-        <td class="num"${portEndTip}>${fmtNum(Math.round(d(r.endPortfolio)))}</td>
-        <td class="num"${combinedEndTip}><strong>${fmtNum(Math.round(d(combinedEnd)))}</strong>${r.epfUnlocked ? '' : ' <span style="color:#a0a8a6;font-size:10px">(EPF locked)</span>'}</td>
+        <td class="num"${portEndTip}>${fmtNum(Math.round(d(r.endPortfolio)))}${portfolioTrend}</td>
+        <td class="num"${combinedEndTip}><strong>${fmtNum(Math.round(d(combinedEnd)))}</strong>${combinedTrend}${r.epfUnlocked ? '' : ' <span style="color:#a0a8a6;font-size:10px">(EPF locked)</span>'}</td>
         <td class="num"${combinedReturnTip}>${fmtNum(Math.round(d(combinedReturn)))}</td>
         <td class="num"${withdrawalTip}>${r.withdrawal > 0 ? `${fmtNum(Math.round(d(r.withdrawal)))} <span style="color:#7a8789;font-size:10px">(${withdrawalPct.toFixed(1)}%)</span>` : '—'}</td>
         <td class="num ${availableAfterDebtClass}"${availableAfterDebtTip}>${fmtNum(Math.round(d(availableAfterDebt)))}</td>
