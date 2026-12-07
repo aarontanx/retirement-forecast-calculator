@@ -624,16 +624,15 @@
     ui.sumNetWorthRetire.textContent = fmtRM(netRetire);
     ui.sumAccessibleRetire.textContent = `Accessible: ${fmtRM(accessibleRetire)} (${displayLabel(state)})`;
 
-    // Monthly/daily spend from withdrawal rule at retirement row (or first retirement row with withdrawal)
+    // Monthly/daily spend from withdrawal rule at retirement row (after debt)
     const spendRow = rows.find(r => r.age >= state.retireAge) || lastRow;
     const spendIndex = spendRow.index;
-    const annualSpend = displayValue(spendRow.withdrawal, spendIndex, state);
-    const monthlySpend = annualSpend / 12;
-    const dailySpend = annualSpend / 365;
+    const annualWithdrawal = displayValue(spendRow.withdrawal, spendIndex, state);
     const annualAfterDebt = displayValue(spendRow.withdrawal - spendRow.debtPayment, spendIndex, state);
     const monthlyAfterDebt = annualAfterDebt / 12;
-    ui.sumMonthlySpend.textContent = fmtRM(monthlySpend);
-    ui.sumDailySpend.textContent = `${fmtRM(dailySpend)}/day · ${fmtRM(annualSpend)}/year (${displayLabel(state)}) · After debt: ${fmtRM(monthlyAfterDebt)}/mo`;
+    const dailyAfterDebt = annualAfterDebt / 365;
+    ui.sumMonthlySpend.textContent = fmtRM(monthlyAfterDebt);
+    ui.sumDailySpend.textContent = `${fmtRM(dailyAfterDebt)}/day · ${fmtRM(annualAfterDebt)}/year after debt (${displayLabel(state)}) · Total withdrawal: ${fmtRM(annualWithdrawal)}/year`;
 
     // Principal spread rule
     // "Principal = portfolio - debt. Spend per year until 60. At 60 onward include EPF."
@@ -758,7 +757,6 @@
       const combinedReturn = r.portfolioGrowth + r.epfGrowth;
       const netChange = combinedReturn - r.withdrawal;
       const netChangeClass = netChange >= 0 ? 'pos' : 'neg';
-      const dailySpend = r.withdrawal / 365;
       const availableAfterDebt = r.withdrawal - r.debtPayment;
       const availableAfterDebtClass = availableAfterDebt >= 0 ? 'pos' : 'neg';
 
@@ -845,10 +843,11 @@
         'Portfolio plus EPF minus debt.',
         `${rm(r.endPortfolio)} + ${rm(r.endEPF)} − ${rm(r.endDebt)} = ${rm(r.netWorth)}${realNote(r.index)}`
       );
+      const dailySpend = d(availableAfterDebt) / 365;
       const spendDayTip = tipAttrs(
         'Spend / day',
-        'Daily equivalent of this year’s withdrawal.',
-        r.withdrawal > 0 ? `${rm(r.withdrawal)} ÷ 365 = ${rm(dailySpend)}${realNote(r.index)}` : `No withdrawal this year${realNote(r.index)}`
+        'Daily equivalent of what is left after debt payments (available after debt).',
+        r.withdrawal > 0 ? `${rm(availableAfterDebt)} ÷ 365 = ${rm(d(availableAfterDebt) / 365)}${realNote(r.index)}` : `No withdrawal this year${realNote(r.index)}`
       );
 
       tr.innerHTML = `
@@ -868,7 +867,7 @@
         <td class="num ${netChangeClass}"${netChangeTip}>${fmtNum(Math.round(d(netChange)))}</td>
         <td class="num ${r.endDebt > 0 ? 'neg' : ''}"${debtEndTip}>${fmtNum(Math.round(d(r.endDebt)))}</td>
         <td class="num"${netWorthTip}>${fmtNum(Math.round(d(r.netWorth)))}</td>
-        <td class="num"${spendDayTip}>${r.withdrawal > 0 ? fmtNum(Math.round(d(dailySpend))) : '—'}</td>
+        <td class="num"${spendDayTip}>${r.withdrawal > 0 ? fmtNum(Math.round(dailySpend)) : '—'}</td>
       `;
       frag.appendChild(tr);
     });
