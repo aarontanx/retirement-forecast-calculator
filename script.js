@@ -21,7 +21,7 @@
   // Defaults
   // --------------------------------------------------
   const DEFAULTS = {
-    currentAge: 30,
+    currentAge: 34,
     currentYear: new Date().getFullYear(),
     retireAge: 55,
     planUntilAge: 90,
