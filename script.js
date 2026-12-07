@@ -800,7 +800,7 @@
 
       const d = (v) => displayValue(v, r.index, state);
       const phaseClass = r.isStartYear ? 'start' : (r.isWorking ? 'working' : (r.epfUnlocked ? 'epf' : 'retired'));
-      const phaseLabel = r.isStartYear ? 'Start' : (r.isWorking ? 'Working' : (r.epfUnlocked ? 'Retired (60+)' : 'Retired'));
+      const phaseLabel = r.isStartYear ? 'S' : (r.isWorking ? 'W' : (r.epfUnlocked ? 'R60+' : 'R'));
 
       const combinedEnd = r.endPortfolio + r.endEPF;
       const combinedReturn = r.portfolioGrowth + r.epfGrowth;
