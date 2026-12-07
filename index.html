@@ -156,7 +156,33 @@
                 <input type="number" id="inflationRate" min="0" max="15" step="0.1" value="3">
               </label>
             </div>
-            <p class="field-hint">Withdrawal pool = portfolio − debt (before 60). From age 60 onward, EPF is combined into the pool (portfolio + EPF − debt). Withdrawal is taken from this pool.</p>
+
+            <div class="sub-panel">
+              <div class="sub-panel-head">
+                <div>
+                  <p class="sub-panel-title">Withdrawal cap (optional)</p>
+                  <p class="sub-panel-sub">Cap monthly spending from a chosen age (e.g. take RM 7,000/month from age 60 instead of full 4%).</p>
+                </div>
+                <div class="toggle-row">
+                  <button type="button" class="toggle" id="capToggle" role="switch" aria-checked="false" aria-label="Toggle withdrawal cap">
+                    <span class="toggle-thumb"></span>
+                  </button>
+                  <span class="toggle-label" id="capToggleLabel">Off</span>
+                </div>
+              </div>
+              <div class="field-grid sub-panel-fields" id="capFields">
+                <label class="field">
+                  <span>Cap starts at age</span>
+                  <input type="number" id="capStartAge" min="0" max="120" step="1" value="60">
+                </label>
+                <label class="field">
+                  <span>Capped monthly withdrawal <small>(RM / month)</small></span>
+                  <input type="number" id="capMonthlyAmount" min="0" step="100" value="7000">
+                </label>
+              </div>
+            </div>
+
+            <p class="field-hint">Withdrawal pool = portfolio − debt (before 60). From age 60 onward, EPF is combined into the pool (portfolio + EPF − debt). Withdrawal is taken from this pool. When cap is on, spending is limited to the capped monthly amount from the chosen age (debt payments still apply).</p>
           </div>
         </div>
       </section>

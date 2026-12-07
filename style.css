@@ -1055,3 +1055,36 @@ input[type="number"] {
   color: #fff;
   white-space: nowrap;
 }
+
+/* Sub panel */
+.sub-panel {
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px solid var(--line-light);
+  border-radius: 10px;
+  background: #fbfcfb;
+}
+.sub-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.sub-panel-title {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.sub-panel-sub {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-soft);
+  line-height: 1.6;
+  max-width: 420px;
+}
+.sub-panel-fields.hidden {
+  display: none !important;
+}

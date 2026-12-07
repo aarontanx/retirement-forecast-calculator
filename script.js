@@ -36,6 +36,9 @@
     targetSpendingMonthly: 4000,
     inflationEnabled: false,
     inflationRate: 3,
+    capEnabled: false,
+    capStartAge: 60,
+    capMonthlyAmount: 7000,
     displayMode: 'nominal',
     debts: [
       { name: 'Home loan', mode: 'monthly', balance: 150000, monthlyInstalment: 1800, interestRate: 4.5, endYear: 2035 },
@@ -62,7 +65,9 @@
     withdrawalRate: $('withdrawalRate'),
     withdrawalTiming: $('withdrawalTiming'),
     targetSpendingMonthly: $('targetSpendingMonthly'),
-    inflationRate: $('inflationRate')
+    inflationRate: $('inflationRate'),
+    capStartAge: $('capStartAge'),
+    capMonthlyAmount: $('capMonthlyAmount')
   };
 
   const ui = {
@@ -73,6 +78,9 @@
     inflationToggle: $('inflationToggle'),
     inflationToggleLabel: $('inflationToggleLabel'),
     inflationRateField: $('inflationRateField'),
+    capToggle: $('capToggle'),
+    capToggleLabel: $('capToggleLabel'),
+    capFields: $('capFields'),
     resetBtn: $('resetBtn'),
     toggleTableBtn: $('toggleTableBtn'),
     tableWrap: $('tableWrap'),
@@ -102,6 +110,7 @@
   };
 
   let inflationEnabled = DEFAULTS.inflationEnabled;
+  let capEnabled = DEFAULTS.capEnabled;
   let displayMode = DEFAULTS.displayMode; // 'nominal' | 'real'
   let activeSeries = {
     netWorth: true,
@@ -305,6 +314,9 @@
       targetSpendingMonthly: Math.max(0, num(inputs.targetSpendingMonthly)),
       inflationEnabled,
       inflationRate: clamp(num(inputs.inflationRate), 0, 100) / 100,
+      capEnabled,
+      capStartAge: Math.round(num(inputs.capStartAge)),
+      capMonthlyAmount: Math.max(0, num(inputs.capMonthlyAmount)),
       displayMode
     };
   }
@@ -437,7 +449,11 @@
           const minMonthlySpend = Math.max(4000, state.targetSpendingMonthly || 0);
           const minAnnualSpend = minMonthlySpend * 12;
           const pctWithdrawal = accessiblePoolStart * state.withdrawalRate;
-          const spendingNeed = Math.max(minAnnualSpend, pctWithdrawal);
+          let spendingNeed = Math.max(minAnnualSpend, pctWithdrawal);
+          // Optional cap: limit monthly spending from a chosen age onward.
+          if (state.capEnabled && age >= state.capStartAge) {
+            spendingNeed = Math.min(spendingNeed, Math.max(0, state.capMonthlyAmount) * 12);
+          }
           // Required debt payment must also be funded from portfolio/investment when withdrawing.
           const debtNeed = shouldWithdraw ? debtPayment : 0;
           withdrawal = shouldWithdraw ? (spendingNeed + debtNeed) : 0;
@@ -850,11 +866,21 @@
       const minMonthlySpend = Math.max(4000, state.targetSpendingMonthly || 0);
       const minAnnualSpend = minMonthlySpend * 12;
       const pctWithdrawal = r.accessiblePoolStart * state.withdrawalRate;
-      const spendingNeed = Math.max(minAnnualSpend, pctWithdrawal);
+      let spendingNeed = Math.max(minAnnualSpend, pctWithdrawal);
+      let capNote = '';
+      if (state.capEnabled && r.age >= state.capStartAge) {
+        const capAnnual = Math.max(0, state.capMonthlyAmount) * 12;
+        if (capAnnual < spendingNeed) {
+          capNote = `\nCap applied (from age ${state.capStartAge}): ${rm(spendingNeed)} -> ${rm(capAnnual)}`;
+          spendingNeed = capAnnual;
+        } else {
+          capNote = `\nCap enabled (from age ${state.capStartAge}) but not binding (${rm(capAnnual)}/yr >= ${rm(spendingNeed)}/yr)`;
+        }
+      }
       const withdrawalTip = tipAttrs(
         'Withdrawal',
         r.withdrawal > 0 ? 'Withdrawal taken from portfolio (and EPF after 60) to cover spending + required debt.' : 'No withdrawal this year (timing/rule resulted in RM 0).',
-        `Accessible pool (start) = ${r.epfUnlocked ? `${rm(r.startPortfolio)} + ${rm(r.startEPF)} − ${rm(r.startDebt)}` : `${rm(r.startPortfolio)} − ${rm(r.startDebt)}`} = ${rm(r.accessiblePoolStart)}\nSpending need = max(min RM 4,000/mo, target RM ${fmtNum(minMonthlySpend)}/mo, ${ (state.withdrawalRate*100).toFixed(2) }% of pool) = ${rm(spendingNeed)}\nDebt payment included = ${rm(r.debtPayment)}\nTotal withdrawal = ${rm(spendingNeed)} + ${rm(r.debtPayment)} = ${rm(r.withdrawal)}\n% of portfolio${r.epfUnlocked ? '+EPF' : ''} base (${rm(withdrawalBase)}) = ${withdrawalPct.toFixed(2)}%\nApplied: portfolio ${rm(r.portfolioWithdraw)}${r.epfUnlocked ? `, EPF ${rm(r.epfWithdraw)}` : ', EPF locked'}${r.unmetWithdrawal > 0 ? `\nUnmet: ${rm(r.unmetWithdrawal)}` : ''}${realNote(r.index)}`
+        `Accessible pool (start) = ${r.epfUnlocked ? `${rm(r.startPortfolio)} + ${rm(r.startEPF)} − ${rm(r.startDebt)}` : `${rm(r.startPortfolio)} − ${rm(r.startDebt)}`} = ${rm(r.accessiblePoolStart)}\nSpending need = max(min RM 4,000/mo, target RM ${fmtNum(minMonthlySpend)}/mo, ${ (state.withdrawalRate*100).toFixed(2) }% of pool) = ${rm(Math.max(minAnnualSpend, pctWithdrawal))}${capNote}\nDebt payment included = ${rm(r.debtPayment)}\nTotal withdrawal = ${rm(spendingNeed)} + ${rm(r.debtPayment)} = ${rm(r.withdrawal)}\n% of portfolio${r.epfUnlocked ? '+EPF' : ''} base (${rm(withdrawalBase)}) = ${withdrawalPct.toFixed(2)}%\nApplied: portfolio ${rm(r.portfolioWithdraw)}${r.epfUnlocked ? `, EPF ${rm(r.epfWithdraw)}` : ', EPF locked'}${r.unmetWithdrawal > 0 ? `\nUnmet: ${rm(r.unmetWithdrawal)}` : ''}${realNote(r.index)}`
       );
       const availableAfterDebtTip = tipAttrs(
         'Available after debt',
@@ -1095,6 +1121,8 @@
     withdrawalTiming: { title: 'Withdrawal timing', text: 'Choose whether withdrawals happen every year or only after retirement.', formula: 'After retirement only: applies when Age >= Retirement age' },
     targetSpendingMonthly: { title: 'Target spending', text: 'Used to estimate how much longer you need to work. If inflation is on, this is treated as today’s RM and increases with inflation over time.', formula: 'Target annual = Target monthly × 12\nInflation-adjusted target (nominal) = Target annual × (1 + inflation)^years' },
     inflationRate: { title: 'Inflation rate', text: 'Used to convert between nominal values and today’s RM.', formula: "Today’s RM = Nominal / (1 + Inflation rate)^Years from now" },
+    capStartAge: { title: 'Cap starts at age', text: 'Age when the monthly spending cap begins to apply.', formula: 'If age >= cap start age: spending = min(spending, capped monthly × 12)' },
+    capMonthlyAmount: { title: 'Capped monthly withdrawal', text: 'Maximum monthly spending (after this cap applies). Debt payments are still added on top.', formula: 'Total withdrawal = min(calculated spending, cap) + required debt payment' },
     debt_name: { title: 'Debt name', text: 'Label for this debt (for your reference only).', formula: 'No effect on calculation' },
     debt_mode: { title: 'Debt type', text: 'How the debt is paid down.', formula: 'Monthly instalment: Balance − (Monthly instalment × 12) per year\nTotal debt (amortized): uses interest rate + end year' },
     debt_balance: { title: 'Debt balance', text: 'Current outstanding amount for this debt.', formula: 'Total debt = sum of all debt balances' },
@@ -1377,6 +1405,12 @@
     ui.inflationRateField.classList.toggle('hidden', !inflationEnabled);
   }
 
+  function syncCapUI() {
+    ui.capToggle.setAttribute('aria-checked', String(capEnabled));
+    ui.capToggleLabel.textContent = capEnabled ? 'On' : 'Off';
+    ui.capFields.classList.toggle('hidden', !capEnabled);
+  }
+
   function updateHints(state) {
     const years = Math.max(0, state.retireAge - state.currentAge);
     ui.yearsToRetireHint.textContent = years === 0
@@ -1524,6 +1558,19 @@
       }
     });
 
+    function setCap(enabled) {
+      capEnabled = enabled;
+      syncCapUI();
+      recalc();
+    }
+    ui.capToggle.addEventListener('click', () => setCap(!capEnabled));
+    ui.capToggle.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        setCap(!capEnabled);
+      }
+    });
+
     // Display mode
     document.querySelectorAll('.segmented-btn[data-display]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1575,6 +1622,10 @@
           displayMode = DEFAULTS.displayMode;
           return;
         }
+        if (key === 'capEnabled') {
+          capEnabled = DEFAULTS.capEnabled;
+          return;
+        }
         if (key === 'debts') return;
         if (inputs[key]) {
           inputs[key].value = DEFAULTS[key];
@@ -1584,6 +1635,7 @@
       debts = makeDefaultDebts();
       renderDebts();
       syncInflationUI();
+      syncCapUI();
       // reset display mode buttons
       document.querySelectorAll('.segmented-btn[data-display]').forEach(b => {
         const active = b.dataset.display === displayMode;
@@ -1614,7 +1666,7 @@
   function init() {
     // Set defaults
     Object.keys(DEFAULTS).forEach((key) => {
-      if (key === 'inflationEnabled' || key === 'displayMode' || key === 'debts') return;
+      if (key === 'inflationEnabled' || key === 'displayMode' || key === 'capEnabled' || key === 'debts') return;
       if (inputs[key] && (inputs[key].value === '' || inputs[key].value === null)) {
         inputs[key].value = DEFAULTS[key];
       }
@@ -1625,6 +1677,7 @@
     debts = makeDefaultDebts();
     renderDebts();
     syncInflationUI();
+    syncCapUI();
     syncRetireYearFromAge();
     bindEvents();
     initTooltips();
