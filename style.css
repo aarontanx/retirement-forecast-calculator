@@ -126,9 +126,19 @@ input[type="number"] {
   margin-bottom: 10px;
 }
 .header-display-toggle {
-  padding-top: 6px;
   margin-left: auto;
   flex-shrink: 0;
+  position: fixed;
+  top: 18px;
+  right: 24px;
+  z-index: 120;
+  background: rgba(246, 247, 245, 0.94);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
 }
 .brand {
   display: flex;
@@ -878,9 +888,13 @@ input[type="number"] {
     width: 42px;
     height: 42px;
   }
-  .display-toggle {
+  .display-toggle:not(.header-display-toggle) {
     width: 100%;
     justify-content: space-between;
+  }
+  .header-display-toggle {
+    right: 14px;
+    top: 12px;
   }
   .chart-head, .table-head {
     flex-direction: column;
