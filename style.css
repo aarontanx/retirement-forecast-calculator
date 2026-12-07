@@ -169,7 +169,7 @@ input[type="number"] {
   display: grid;
   grid-template-columns: minmax(0, 520px) minmax(0, 1fr);
   gap: 24px;
-  align-items: start;
+  align-items: stretch;
 }
 
 /* Panels */
@@ -205,8 +205,15 @@ input[type="number"] {
 
 /* Inputs */
 .inputs-panel {
-  position: sticky;
-  top: 16px;
+  overflow-y: auto;
+  max-height: calc(100vh - 120px);
+  overscroll-behavior: contain;
+}
+
+.results-panel {
+  overflow-y: auto;
+  max-height: calc(100vh - 120px);
+  overscroll-behavior: contain;
 }
 .input-groups {
   padding: 0 24px 24px;
@@ -786,8 +793,10 @@ input[type="number"] {
   .layout {
     grid-template-columns: 1fr;
   }
-  .inputs-panel {
-    position: static;
+  .inputs-panel,
+  .results-panel {
+    max-height: none;
+    overflow-y: visible;
   }
   .summary-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
