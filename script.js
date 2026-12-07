@@ -83,9 +83,7 @@
     debtHint: $('debtHint'),
     debtsList: $('debtsList'),
     addDebtBtn: $('addDebtBtn'),
-    inflationToggle: $('inflationToggle'),
-    inflationToggleLabel: $('inflationToggleLabel'),
-    inflationRateField: $('inflationRateField'),
+    headerInflationWrap: $('headerInflationWrap'),
     capToggle: $('capToggle'),
     capToggleLabel: $('capToggleLabel'),
     capFields: $('capFields'),
@@ -1455,9 +1453,9 @@
   }
 
   function syncInflationUI() {
-    ui.inflationToggle.setAttribute('aria-checked', String(inflationEnabled));
-    ui.inflationToggleLabel.textContent = inflationEnabled ? 'On (today\'s RM)' : 'Off (nominal)';
-    ui.inflationRateField.classList.toggle('hidden', !inflationEnabled);
+    if (ui.headerInflationWrap) {
+      ui.headerInflationWrap.classList.toggle('hidden', !inflationEnabled);
+    }
   }
 
   function syncCapUI() {
@@ -1609,15 +1607,7 @@
       recalc();
     }
 
-    ui.inflationToggle.addEventListener('click', () => {
-      setInflation(!inflationEnabled);
-    });
-    ui.inflationToggle.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        setInflation(!inflationEnabled);
-      }
-    });
+
 
     function setCap(enabled) {
       capEnabled = enabled;

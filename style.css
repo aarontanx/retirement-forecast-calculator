@@ -1134,3 +1134,48 @@ input[type="number"] {
 @media (max-width: 700px) {
   .sub-panel-head { align-items: flex-start; }
 }
+
+/* Header inflation input */
+.header-inflation {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 10px;
+  padding-left: 10px;
+  border-left: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+.header-inflation.hidden { display: none !important; }
+.header-inflation-label { font-weight: 500; }
+.header-inflation input {
+  width: 72px;
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-alt);
+  color: var(--ink);
+  font-size: 13px;
+}
+.header-inflation input:focus {
+  outline: none;
+  border-color: #8fbeb4;
+  box-shadow: 0 0 0 3px rgba(31, 122, 106, 0.08);
+}
+.header-inflation-unit {
+  color: var(--ink-soft);
+}
+@media (max-width: 700px) {
+  .header-display-toggle {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .header-inflation {
+    margin-left: 0;
+    padding-left: 0;
+    border-left: 0;
+    width: 100%;
+  }
+}

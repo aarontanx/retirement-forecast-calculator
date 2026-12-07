@@ -37,6 +37,11 @@
             <button type="button" class="segmented-btn active" data-display="nominal" role="radio" aria-checked="true">Nominal</button>
             <button type="button" class="segmented-btn" data-display="real" role="radio" aria-checked="false">Today's RM</button>
           </div>
+          <label class="header-inflation hidden" id="headerInflationWrap">
+            <span class="header-inflation-label">Inflation</span>
+            <input type="number" id="inflationRate" min="0" max="15" step="0.1" value="3">
+            <span class="header-inflation-unit">% p.a.</span>
+          </label>
         </div>
       </div>
       <p class="header-lead">Estimate your financial path, see how long your money lasts, and find out how much longer you may need to work. <span class="muted">All calculations run in your browser.</span></p>
@@ -164,19 +169,6 @@
               <label class="field">
                 <span>Target spending <small>(RM / month)</small></span>
                 <input type="number" id="targetSpendingMonthly" min="0" step="100" value="4000">
-              </label>
-              <label class="field field-toggle">
-                <span>Inflation adjustment</span>
-                <div class="toggle-row">
-                  <button type="button" class="toggle" id="inflationToggle" role="switch" aria-checked="false" aria-label="Toggle inflation adjustment">
-                    <span class="toggle-thumb"></span>
-                  </button>
-                  <span class="toggle-label" id="inflationToggleLabel">Off</span>
-                </div>
-              </label>
-              <label class="field" id="inflationRateField">
-                <span>Inflation rate <small>(% p.a.)</small></span>
-                <input type="number" id="inflationRate" min="0" max="15" step="0.1" value="3">
               </label>
             </div>
 
