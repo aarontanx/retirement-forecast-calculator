@@ -31,6 +31,7 @@
     annualEPFAdd: 12000,
     portfolioGrowthRate: 5,
     epfGrowthRate: 5,
+    growthStart: 'currentAge',
     withdrawalRate: 4,
     withdrawalTiming: 'afterRetirement',
     targetSpendingMonthly: 4000,
@@ -63,6 +64,7 @@
     annualEPFAdd: $('annualEPFAdd'),
     portfolioGrowthRate: $('portfolioGrowthRate'),
     epfGrowthRate: $('epfGrowthRate'),
+    growthStart: $('growthStart'),
     withdrawalRate: $('withdrawalRate'),
     withdrawalTiming: $('withdrawalTiming'),
     targetSpendingMonthly: $('targetSpendingMonthly'),
@@ -311,6 +313,7 @@
       annualEPFAdd: Math.max(0, num(inputs.annualEPFAdd)),
       portfolioGrowthRate: num(inputs.portfolioGrowthRate) / 100,
       epfGrowthRate: num(inputs.epfGrowthRate) / 100,
+      growthStart: inputs.growthStart && inputs.growthStart.value === 'nextYear' ? 'nextYear' : 'currentAge',
       withdrawalRate: clamp(num(inputs.withdrawalRate), 0, 100) / 100,
       withdrawalTiming: inputs.withdrawalTiming.value === 'everyYear' ? 'everyYear' : 'afterRetirement',
       targetSpendingMonthly: Math.max(0, num(inputs.targetSpendingMonthly)),
@@ -413,9 +416,11 @@
       const addPortfolio = (!isStartYear && isWorking) ? state.annualPortfolioAdd : 0;
       const addEPF = (!isStartYear && isWorking) ? state.annualEPFAdd : 0;
 
-      // Growth on (start + contributions) - none on starting snapshot row
-      const portfolioGrowth = isStartYear ? 0 : (startPortfolio + addPortfolio) * state.portfolioGrowthRate;
-      const epfGrowth = isStartYear ? 0 : (startEPF + addEPF) * state.epfGrowthRate;
+      // Growth on (start + contributions)
+      const isFirstYear = i === 0;
+      const growthApplies = state.growthStart === 'currentAge' || !isFirstYear;
+      const portfolioGrowth = growthApplies ? (startPortfolio + addPortfolio) * state.portfolioGrowthRate : 0;
+      const epfGrowth = growthApplies ? (startEPF + addEPF) * state.epfGrowthRate : 0;
 
       // Debt (per debt, supports different end years) - no payment on starting snapshot row
       let debtPayment = 0;
@@ -831,8 +836,12 @@
       );
       const epfGrowthTip = tipAttrs(
         'EPF growth',
-        'Growth applied to start EPF plus this year’s contribution.',
-        `(${rm(r.startEPF)} + ${rm(r.addEPF)}) × ${(state.epfGrowthRate * 100).toFixed(2)}% = ${rm(r.epfGrowth)}${realNote(r.index)}`
+        (state.growthStart === 'nextYear' && r.index === 0)
+          ? 'Growth skipped for the first row because growth is set to start at current age + 1.'
+          : 'Growth applied to start EPF plus this year’s contribution.',
+        (state.growthStart === 'nextYear' && r.index === 0)
+          ? `Skipped for first row (growth starts at current age + 1)${realNote(r.index)}`
+          : `(${rm(r.startEPF)} + ${rm(r.addEPF)}) × ${(state.epfGrowthRate * 100).toFixed(2)}% = ${rm(r.epfGrowth)}${realNote(r.index)}`
       );
       const epfEndTip = tipAttrs(
         'EPF (end)',
@@ -846,8 +855,12 @@
       );
       const portGrowthTip = tipAttrs(
         'Portfolio growth',
-        'Growth applied to start portfolio plus this year’s contribution.',
-        `(${rm(r.startPortfolio)} + ${rm(r.addPortfolio)}) × ${(state.portfolioGrowthRate * 100).toFixed(2)}% = ${rm(r.portfolioGrowth)}${realNote(r.index)}`
+        (state.growthStart === 'nextYear' && r.index === 0)
+          ? 'Growth skipped for the first row because growth is set to start at current age + 1.'
+          : 'Growth applied to start portfolio plus this year’s contribution.',
+        (state.growthStart === 'nextYear' && r.index === 0)
+          ? `Skipped for first row (growth starts at current age + 1)${realNote(r.index)}`
+          : `(${rm(r.startPortfolio)} + ${rm(r.addPortfolio)}) × ${(state.portfolioGrowthRate * 100).toFixed(2)}% = ${rm(r.portfolioGrowth)}${realNote(r.index)}`
       );
       const portEndTip = tipAttrs(
         'Portfolio (end)',
@@ -1128,6 +1141,7 @@
     annualEPFAdd: { title: 'Annual addition to EPF', text: 'EPF contribution added each year while working.', formula: 'Added only when Age < Retirement age' },
     portfolioGrowthRate: { title: 'Portfolio growth rate', text: 'Annual return applied to the portfolio.', formula: 'Portfolio growth = (Start portfolio + Annual addition) × Growth rate' },
     epfGrowthRate: { title: 'EPF growth rate', text: 'Annual dividend/return applied to EPF.', formula: 'EPF growth = (Start EPF + EPF contribution) × EPF rate' },
+    growthStart: { title: 'Growth starts at', text: 'Choose when portfolio/EPF growth begins. "Current age + 1" skips growth in the first projection row.', formula: 'Current age (year 0): growth applies from the first row\nCurrent age + 1 (year 1): first row growth = 0, growth applies from next row onward' },
     withdrawalRate: { title: 'Annual withdrawal rate', text: 'Percentage taken from the start-of-year accessible pool.', formula: 'Before 60: Withdrawal = (Portfolio − Debt) × Rate\nFrom 60: Withdrawal = (Portfolio + EPF − Debt) × Rate' },
     withdrawalTiming: { title: 'Withdrawal timing', text: 'Choose whether withdrawals happen every year or only after retirement.', formula: 'After retirement only: applies when Age >= Retirement age' },
     targetSpendingMonthly: { title: 'Target spending', text: 'Used to estimate how much longer you need to work. If inflation is on, this is treated as today’s RM and increases with inflation over time.', formula: 'Target annual = Target monthly × 12\nInflation-adjusted target (nominal) = Target annual × (1 + inflation)^years' },
