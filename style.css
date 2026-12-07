@@ -565,7 +565,7 @@ input[type="number"] {
   background: #fff;
 }
 .chart-card { padding: 20px 20px 16px; }
-.table-card { padding: 20px 0 0; margin-bottom: 24px; overflow: hidden; }
+.table-card { padding: 20px 0 0; margin-bottom: 24px; overflow: clip; flex-shrink: 0; }
 .chart-head, .table-head {
   display: flex;
   justify-content: space-between;
