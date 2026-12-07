@@ -624,15 +624,48 @@
     ui.sumNetWorthRetire.textContent = fmtRM(netRetire);
     ui.sumAccessibleRetire.textContent = `Accessible: ${fmtRM(accessibleRetire)} (${displayLabel(state)})`;
 
-    // Monthly/daily spend from withdrawal rule at retirement row (after debt)
-    const spendRow = rows.find(r => r.age >= state.retireAge) || lastRow;
-    const spendIndex = spendRow.index;
-    const annualWithdrawal = displayValue(spendRow.withdrawal, spendIndex, state);
-    const annualAfterDebt = displayValue(spendRow.withdrawal - spendRow.debtPayment, spendIndex, state);
-    const monthlyAfterDebt = annualAfterDebt / 12;
-    const dailyAfterDebt = annualAfterDebt / 365;
-    ui.sumMonthlySpend.textContent = fmtRM(monthlyAfterDebt);
-    ui.sumDailySpend.textContent = `${fmtRM(dailyAfterDebt)}/day · ${fmtRM(annualAfterDebt)}/year after debt (${displayLabel(state)}) · Total withdrawal: ${fmtRM(annualWithdrawal)}/year`;
+    // Monthly spending (after debt) at key points
+    const firstSpendRow = rows.find(r => r.withdrawal > 0) || rows.find(r => r.age >= state.retireAge) || lastRow;
+    const age60Row = rows.find(r => r.age === 60) || rows.find(r => r.age >= 60) || null;
+    const endSpendRow = rows[rows.length - 1];
+
+    function spendAfterDebt(row) {
+      if (!row) return null;
+      const annual = displayValue(row.withdrawal - row.debtPayment, row.index, state);
+      return { annual, monthly: annual / 12, daily: annual / 365, row };
+    }
+
+    const sFirst = spendAfterDebt(firstSpendRow);
+    const s60 = spendAfterDebt(age60Row);
+    const sEnd = spendAfterDebt(endSpendRow);
+
+    // Main value: show first retirement/start spending
+    ui.sumMonthlySpend.textContent = sFirst ? fmtRM(sFirst.monthly) : '—';
+
+    const parts = [];
+    if (sFirst) parts.push(`At ${firstSpendRow.age} (${firstSpendRow.year}): ${fmtRM(sFirst.monthly)}/mo`);
+    if (s60 && (!sFirst || age60Row.age !== firstSpendRow.age)) parts.push(`At 60 (${age60Row.year}): ${fmtRM(s60.monthly)}/mo`);
+    if (sEnd && (!s60 || endSpendRow.age !== age60Row.age) && (!sFirst || endSpendRow.age !== firstSpendRow.age)) parts.push(`At ${endSpendRow.age} (${endSpendRow.year}): ${fmtRM(sEnd.monthly)}/mo`);
+
+    // Commentary
+    let comment = '';
+    if (sFirst && s60 && age60Row.age > firstSpendRow.age) {
+      const diff = s60.monthly - sFirst.monthly;
+      if (Math.abs(diff) < 100) comment = 'Spending stays fairly steady around age 60.';
+      else if (diff > 0) comment = 'Spending rises at 60 when EPF becomes available.';
+      else comment = 'Spending drops by age 60; check debt/withdrawal pressure.';
+    } else if (sFirst && sEnd) {
+      const diff = sEnd.monthly - sFirst.monthly;
+      if (Math.abs(diff) < 100) comment = 'Spending is relatively stable over the plan.';
+      else if (diff > 0) comment = 'Spending increases later in the projection.';
+      else comment = 'Spending decreases later; portfolio may be under pressure.';
+    }
+
+    const noteLines = [];
+    if (sFirst) noteLines.push(`${fmtRM(sFirst.daily)}/day after debt (${displayLabel(state)})`);
+    if (parts.length > 1) noteLines.push(parts.join('<br>'));
+    if (comment) noteLines.push(`<span style="color:#5f6f72">${escapeHtml(comment)}</span>`);
+    ui.sumDailySpend.innerHTML = noteLines.join('<br>');
 
     // Principal spread rule
     // "Principal = portfolio - debt. Spend per year until 60. At 60 onward include EPF."
@@ -1059,7 +1092,7 @@
     debt_monthlyInstalment: { title: 'Monthly instalment', text: 'Fixed monthly payment amount.', formula: 'Annual payment = Monthly instalment × 12' },
     debt_interestRate: { title: 'Debt interest rate', text: 'Annual interest rate for amortized debt mode.', formula: 'Annual payment is recalculated from remaining balance, rate, and remaining years' },
 
-    sum_monthlySpend: { title: 'Can spend / month', text: 'Monthly spending based on the withdrawal rule at retirement (first retirement row).', formula: 'Accessible pool = Portfolio − Debt (before 60)\nAccessible pool = Portfolio + EPF − Debt (from 60)\nAnnual withdrawal = Accessible pool × Withdrawal rate\nMonthly = Annual withdrawal / 12\nAfter debt = (Withdrawal − Debt payment) / 12' },
+    sum_monthlySpend: { title: 'Monthly spending (after debt)', text: 'How much you can spend per month after debt payments, at key points (start of withdrawals and age 60 onward). The amount can change because the portfolio, debt, and EPF-accessible pool change over time.', formula: 'Total withdrawal = spending need + required debt payment\nAfter-debt spending = Total withdrawal − Debt payment\nMonthly = After-debt spending / 12' },
 
     // Table columns
     col_year: { title: 'Year', text: 'Calendar year for this row.', formula: 'Year = Current year + (Age − Current age)' },
