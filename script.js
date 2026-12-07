@@ -697,7 +697,7 @@
     }
 
     // Readiness / how much longer to work
-    renderReadiness(state, solver, retireRow, spendRow);
+    renderReadiness(state, solver, retireRow, firstSpendRow);
   }
 
   function iconSvg(kind) {
