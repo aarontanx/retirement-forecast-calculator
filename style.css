@@ -247,6 +247,7 @@ input[type="number"] {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px 14px;
+  align-items: end;
 }
 .field {
   display: flex;
