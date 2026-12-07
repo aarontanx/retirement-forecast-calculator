@@ -29,7 +29,7 @@
     currentEPF: 150000,
     annualPortfolioAdd: 24000,
     annualEPFAdd: 12000,
-    portfolioGrowthRate: 6,
+    portfolioGrowthRate: 5,
     epfGrowthRate: 5,
     withdrawalRate: 4,
     withdrawalTiming: 'afterRetirement',
@@ -42,8 +42,8 @@
     capAmountMode: 'nominal',
     displayMode: 'nominal',
     debts: [
-      { name: 'Home loan', mode: 'monthly', balance: 150000, monthlyInstalment: 1800, interestRate: 4.5, endYear: 2035 },
-      { name: 'Car loan', mode: 'monthly', balance: 150000, monthlyInstalment: 1800, interestRate: 3.5, endYear: 2035 }
+      { name: 'Home loan', mode: 'monthly', balance: 200000, monthlyInstalment: 1800, interestRate: 4.5, endYear: 2035 },
+      { name: 'Car loan', mode: 'monthly', balance: 140000, monthlyInstalment: 1800, interestRate: 3.5, endYear: 2035 }
     ]
   };
 
@@ -172,8 +172,8 @@
   function makeDefaultDebts() {
     const year = new Date().getFullYear();
     return [
-      { id: debtIdCounter++, name: 'Home loan', mode: 'monthly', balance: 150000, monthlyInstalment: 1800, interestRate: 4.5, endYear: Math.max(year + 1, 2035) },
-      { id: debtIdCounter++, name: 'Car loan', mode: 'monthly', balance: 150000, monthlyInstalment: 1800, interestRate: 3.5, endYear: Math.max(year + 1, 2035) }
+      { id: debtIdCounter++, name: 'Home loan', mode: 'monthly', balance: 200000, monthlyInstalment: 1800, interestRate: 4.5, endYear: Math.max(year + 1, 2035) },
+      { id: debtIdCounter++, name: 'Car loan', mode: 'monthly', balance: 140000, monthlyInstalment: 1800, interestRate: 3.5, endYear: Math.max(year + 1, 2035) }
     ];
   }
 
