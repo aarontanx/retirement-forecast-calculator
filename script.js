@@ -31,6 +31,7 @@
     annualEPFAdd: 12000,
     portfolioGrowthRate: 5,
     epfGrowthRate: 5,
+    contributionStart: 'currentAge',
     growthStart: 'currentAge',
     withdrawalRate: 4,
     withdrawalTiming: 'afterRetirement',
@@ -65,6 +66,7 @@
     annualEPFAdd: $('annualEPFAdd'),
     portfolioGrowthRate: $('portfolioGrowthRate'),
     epfGrowthRate: $('epfGrowthRate'),
+    contributionStart: $('contributionStart'),
     growthStart: $('growthStart'),
     withdrawalRate: $('withdrawalRate'),
     withdrawalTiming: $('withdrawalTiming'),
@@ -316,6 +318,7 @@
       annualEPFAdd: Math.max(0, num(inputs.annualEPFAdd)),
       portfolioGrowthRate: num(inputs.portfolioGrowthRate) / 100,
       epfGrowthRate: num(inputs.epfGrowthRate) / 100,
+      contributionStart: inputs.contributionStart && inputs.contributionStart.value === 'nextYear' ? 'nextYear' : 'currentAge',
       growthStart: inputs.growthStart && inputs.growthStart.value === 'nextYear' ? 'nextYear' : 'currentAge',
       withdrawalRate: clamp(num(inputs.withdrawalRate), 0, 100) / 100,
       withdrawalTiming: inputs.withdrawalTiming.value === 'everyYear' ? 'everyYear' : 'afterRetirement',
@@ -416,12 +419,13 @@
       const startEPF = epf;
       const startDebt = debtBalances.reduce((s, b) => s + b, 0);
 
-      // Contributions (working only) - no changes on starting snapshot row
-      const addPortfolio = (!isStartYear && isWorking) ? state.annualPortfolioAdd : 0;
-      const addEPF = (!isStartYear && isWorking) ? state.annualEPFAdd : 0;
+      // Contributions (working only)
+      const isFirstYear = i === 0;
+      const contributionApplies = state.contributionStart === 'currentAge' || !isFirstYear;
+      const addPortfolio = (!isStartYear && isWorking && contributionApplies) ? state.annualPortfolioAdd : 0;
+      const addEPF = (!isStartYear && isWorking && contributionApplies) ? state.annualEPFAdd : 0;
 
       // Growth on (start + contributions)
-      const isFirstYear = i === 0;
       const growthApplies = state.growthStart === 'currentAge' || !isFirstYear;
       const portfolioGrowth = growthApplies ? (startPortfolio + addPortfolio) * state.portfolioGrowthRate : 0;
       const epfGrowth = growthApplies ? (startEPF + addEPF) * state.epfGrowthRate : 0;
@@ -840,10 +844,11 @@
       const yearTip = tipAttrs('Year', `Projection year for age ${r.age}.`, `Year = ${state.currentYear} + (${r.age} − ${state.currentAge}) = ${r.year}`);
       const ageTip = tipAttrs('Age', `Your age in this row.`, `Age = ${state.currentAge} + ${r.index} = ${r.age}`);
 
+      const contribSkipped = (state.contributionStart === 'nextYear' && r.index === 0);
       const epfContribTip = tipAttrs(
         'EPF contribution',
-        r.isWorking ? 'Annual EPF addition for a working year.' : 'No contribution because this is a retired year.',
-        r.isWorking ? `Contribution = ${rm(state.annualEPFAdd)}${realNote(r.index)}` : `Contribution = RM 0 (retired)${realNote(r.index)}`
+        (r.isWorking && contribSkipped) ? 'Contribution skipped for the first row because contributions are set to start at current age + 1.' : (r.isWorking ? 'Annual EPF addition for a working year.' : 'No contribution because this is a retired year.'),
+        (r.isWorking && contribSkipped) ? `Skipped for first row (contributions start at current age + 1)${realNote(r.index)}` : (r.isWorking ? `Contribution = ${rm(state.annualEPFAdd)}${realNote(r.index)}` : `Contribution = RM 0 (retired)${realNote(r.index)}`)
       );
       const epfGrowthTip = tipAttrs(
         'EPF growth',
@@ -861,8 +866,8 @@
       );
       const portContribTip = tipAttrs(
         'Portfolio contribution',
-        r.isWorking ? 'Annual portfolio addition for a working year.' : 'No contribution because this is a retired year.',
-        r.isWorking ? `Contribution = ${rm(state.annualPortfolioAdd)}${realNote(r.index)}` : `Contribution = RM 0 (retired)${realNote(r.index)}`
+        (r.isWorking && (state.contributionStart === 'nextYear' && r.index === 0)) ? 'Contribution skipped for the first row because contributions are set to start at current age + 1.' : (r.isWorking ? 'Annual portfolio addition for a working year.' : 'No contribution because this is a retired year.'),
+        (r.isWorking && (state.contributionStart === 'nextYear' && r.index === 0)) ? `Skipped for first row (contributions start at current age + 1)${realNote(r.index)}` : (r.isWorking ? `Contribution = ${rm(state.annualPortfolioAdd)}${realNote(r.index)}` : `Contribution = RM 0 (retired)${realNote(r.index)}`)
       );
       const portGrowthTip = tipAttrs(
         'Portfolio growth',
@@ -1164,6 +1169,7 @@
     annualEPFAdd: { title: 'Annual addition to EPF', text: 'EPF contribution added each year while working.', formula: 'Added only when Age < Retirement age' },
     portfolioGrowthRate: { title: 'Portfolio growth rate', text: 'Annual return applied to the portfolio.', formula: 'Portfolio growth = (Start portfolio + Annual addition) × Growth rate' },
     epfGrowthRate: { title: 'EPF growth rate', text: 'Annual dividend/return applied to EPF.', formula: 'EPF growth = (Start EPF + EPF contribution) × EPF rate' },
+    contributionStart: { title: 'Contributions start at', text: 'Choose when annual portfolio/EPF contributions begin. "Current age + 1" skips contributions in the first projection row.', formula: 'Current age (year 0): contributions apply from the first row\nCurrent age + 1 (year 1): first row contributions = 0, contributions apply from next row onward' },
     growthStart: { title: 'Growth starts at', text: 'Choose when portfolio/EPF growth begins. "Current age + 1" skips growth in the first projection row.', formula: 'Current age (year 0): growth applies from the first row\nCurrent age + 1 (year 1): first row growth = 0, growth applies from next row onward' },
     withdrawalRate: { title: 'Annual withdrawal rate', text: 'Percentage taken from the start-of-year accessible pool.', formula: 'Before 60: Withdrawal = (Portfolio − Debt) × Rate\nFrom 60: Withdrawal = (Portfolio + EPF − Debt) × Rate' },
     withdrawalTiming: { title: 'Withdrawal timing', text: 'Choose whether withdrawals happen every year or only after retirement.', formula: 'After retirement only: applies when Age >= Retirement age' },

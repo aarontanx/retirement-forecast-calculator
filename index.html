@@ -129,6 +129,13 @@
                 <input type="number" id="epfGrowthRate" min="0" max="15" step="0.1" value="5">
               </label>
               <label class="field">
+                <span>Contributions start at</span>
+                <select id="contributionStart">
+                  <option value="currentAge" selected>Current age (year 0)</option>
+                  <option value="nextYear">Current age + 1 (year 1)</option>
+                </select>
+              </label>
+              <label class="field">
                 <span>Growth starts at</span>
                 <select id="growthStart">
                   <option value="currentAge" selected>Current age (year 0)</option>
