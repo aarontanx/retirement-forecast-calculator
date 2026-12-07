@@ -18,16 +18,25 @@
 
   <div class="app">
     <header class="site-header">
-      <div class="brand">
-        <div class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" width="22" height="22">
-            <path d="M3 17l5-5 4 4 7-8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M14 8h5v5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
+      <div class="header-top">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" width="22" height="22">
+              <path d="M3 17l5-5 4 4 7-8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M14 8h5v5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div>
+            <p class="eyebrow">Personal finance planner</p>
+            <h1>Retirement Forecast</h1>
+          </div>
         </div>
-        <div>
-          <p class="eyebrow">Personal finance planner</p>
-          <h1>Retirement Forecast</h1>
+        <div class="display-toggle header-display-toggle">
+          <span class="display-toggle-label">Values:</span>
+          <div class="segmented" role="radiogroup" aria-label="Display values">
+            <button type="button" class="segmented-btn active" data-display="nominal" role="radio" aria-checked="true">Nominal</button>
+            <button type="button" class="segmented-btn" data-display="real" role="radio" aria-checked="false">Today's RM</button>
+          </div>
         </div>
       </div>
       <p class="header-lead">Estimate your financial path, see how long your money lasts, and find out how much longer you may need to work. <span class="muted">All calculations run in your browser.</span></p>
@@ -200,13 +209,6 @@
           <div>
             <p class="panel-kicker">Forecast</p>
             <h2>Your outlook</h2>
-          </div>
-          <div class="display-toggle">
-            <span class="display-toggle-label">Values:</span>
-            <div class="segmented" role="radiogroup" aria-label="Display values">
-              <button type="button" class="segmented-btn active" data-display="nominal" role="radio" aria-checked="true">Nominal</button>
-              <button type="button" class="segmented-btn" data-display="real" role="radio" aria-checked="false">Today's RM</button>
-            </div>
           </div>
         </div>
 
