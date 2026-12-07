@@ -383,12 +383,12 @@
     for (let i = 0; i <= totalYears; i++) {
       const age = state.currentAge + i;
       const year = state.currentYear + i;
-      const isStartYear = i === 0;
+      const isStartYear = false;
       const isWorking = age < opts.retireAge;
       const isRetired = age >= opts.retireAge;
       const epfUnlocked = age >= 60;
-      const phase = isStartYear ? 'Starting point' : (!isWorking ? (epfUnlocked ? 'Retired (EPF unlocked)' : 'Retired') : 'Working');
-      const phaseShort = isStartYear ? 'Start' : (!isWorking ? (epfUnlocked ? 'Retired + EPF' : 'Retired') : 'Working');
+      const phase = !isWorking ? (epfUnlocked ? 'Retired (EPF unlocked)' : 'Retired') : 'Working';
+      const phaseShort = !isWorking ? (epfUnlocked ? 'Retired + EPF' : 'Retired') : 'Working';
 
       const startPortfolio = portfolio;
       const startEPF = epf;
