@@ -38,6 +38,7 @@
     inflationEnabled: false,
     inflationRate: 3,
     capEnabled: false,
+    capTrigger: 'age',
     capStartAge: 60,
     capMonthlyAmount: 7000,
     capAmountMode: 'nominal',
@@ -69,6 +70,7 @@
     withdrawalTiming: $('withdrawalTiming'),
     targetSpendingMonthly: $('targetSpendingMonthly'),
     inflationRate: $('inflationRate'),
+    capTrigger: $('capTrigger'),
     capStartAge: $('capStartAge'),
     capMonthlyAmount: $('capMonthlyAmount'),
     capAmountMode: $('capAmountMode')
@@ -85,6 +87,7 @@
     capToggle: $('capToggle'),
     capToggleLabel: $('capToggleLabel'),
     capFields: $('capFields'),
+    capStartAgeField: $('capStartAgeField'),
     resetBtn: $('resetBtn'),
     toggleTableBtn: $('toggleTableBtn'),
     tableWrap: $('tableWrap'),
@@ -320,6 +323,7 @@
       inflationEnabled,
       inflationRate: clamp(num(inputs.inflationRate), 0, 100) / 100,
       capEnabled,
+      capTrigger: (inputs.capTrigger && ['amount','either'].includes(inputs.capTrigger.value)) ? inputs.capTrigger.value : 'age',
       capStartAge: Math.round(num(inputs.capStartAge)),
       capMonthlyAmount: Math.max(0, num(inputs.capMonthlyAmount)),
       capAmountMode: inputs.capAmountMode && inputs.capAmountMode.value === 'real' ? 'real' : 'nominal',
@@ -458,13 +462,20 @@
           const minAnnualSpend = minMonthlySpend * 12;
           const pctWithdrawal = accessiblePoolStart * state.withdrawalRate;
           let spendingNeed = Math.max(minAnnualSpend, pctWithdrawal);
-          // Optional cap: limit monthly spending from a chosen age onward.
-          if (state.capEnabled && age >= state.capStartAge) {
+          // Optional cap: limit monthly spending based on trigger.
+          if (state.capEnabled) {
             let capAnnual = Math.max(0, state.capMonthlyAmount) * 12;
             if (state.capAmountMode === 'real') {
               capAnnual = capAnnual * Math.pow(1 + state.inflationRate, i);
             }
-            spendingNeed = Math.min(spendingNeed, capAnnual);
+            const byAge = age >= state.capStartAge;
+            const byAmount = spendingNeed > capAnnual;
+            const triggered = state.capTrigger === 'amount' ? byAmount
+              : state.capTrigger === 'either' ? (byAge || byAmount)
+              : byAge;
+            if (triggered) {
+              spendingNeed = Math.min(spendingNeed, capAnnual);
+            }
           }
           // Required debt payment must also be funded from portfolio/investment when withdrawing.
           const debtNeed = shouldWithdraw ? debtPayment : 0;
@@ -888,17 +899,29 @@
       const pctWithdrawal = r.accessiblePoolStart * state.withdrawalRate;
       let spendingNeed = Math.max(minAnnualSpend, pctWithdrawal);
       let capNote = '';
-      if (state.capEnabled && r.age >= state.capStartAge) {
+      if (state.capEnabled) {
         let capAnnual = Math.max(0, state.capMonthlyAmount) * 12;
         const capModeLabel = state.capAmountMode === 'real' ? "today's RM (inflation-adjusted)" : 'nominal';
         if (state.capAmountMode === 'real') {
           capAnnual = capAnnual * Math.pow(1 + state.inflationRate, r.index);
         }
-        if (capAnnual < spendingNeed) {
-          capNote = `\nCap applied (from age ${state.capStartAge}, ${capModeLabel}): ${rm(spendingNeed)} -> ${rm(capAnnual)}`;
+        const byAge = r.age >= state.capStartAge;
+        const byAmount = spendingNeed > capAnnual;
+        const triggered = state.capTrigger === 'amount' ? byAmount
+          : state.capTrigger === 'either' ? (byAge || byAmount)
+          : byAge;
+        const triggerLabel = state.capTrigger === 'amount'
+          ? 'when available/month exceeds cap'
+          : state.capTrigger === 'either'
+            ? `age ${state.capStartAge} or when available/month exceeds cap`
+            : `from age ${state.capStartAge}`;
+        if (triggered && capAnnual < spendingNeed) {
+          capNote = `\nCap applied (${triggerLabel}, ${capModeLabel}): ${rm(spendingNeed)} -> ${rm(capAnnual)}`;
           spendingNeed = capAnnual;
+        } else if (triggered) {
+          capNote = `\nCap triggered (${triggerLabel}, ${capModeLabel}) but not binding (${rm(capAnnual)}/yr >= ${rm(spendingNeed)}/yr)`;
         } else {
-          capNote = `\nCap enabled (from age ${state.capStartAge}, ${capModeLabel}) but not binding (${rm(capAnnual)}/yr >= ${rm(spendingNeed)}/yr)`;
+          capNote = `\nCap enabled but not triggered (${triggerLabel}, ${capModeLabel})`;
         }
       }
       const withdrawalTip = tipAttrs(
@@ -1146,7 +1169,8 @@
     withdrawalTiming: { title: 'Withdrawal timing', text: 'Choose whether withdrawals happen every year or only after retirement.', formula: 'After retirement only: applies when Age >= Retirement age' },
     targetSpendingMonthly: { title: 'Target spending', text: 'Used to estimate how much longer you need to work. If inflation is on, this is treated as today’s RM and increases with inflation over time.', formula: 'Target annual = Target monthly × 12\nInflation-adjusted target (nominal) = Target annual × (1 + inflation)^years' },
     inflationRate: { title: 'Inflation rate', text: 'Used to convert between nominal values and today’s RM.', formula: "Today’s RM = Nominal / (1 + Inflation rate)^Years from now" },
-    capStartAge: { title: 'Cap starts at age', text: 'Age when the monthly spending cap begins to apply.', formula: 'If age >= cap start age: spending = min(spending, capped monthly × 12)' },
+    capTrigger: { title: 'Cap starts when', text: 'Choose what triggers the withdrawal cap.', formula: 'Reaches selected age: cap applies from that age\nAvailable/month exceeds cap: cap applies whenever monthly spending would exceed the cap\nEither: cap applies when either condition is met' },
+    capStartAge: { title: 'Cap starts at age', text: 'Age when the monthly spending cap begins to apply (used for age-based triggers).', formula: 'If age >= cap start age: spending = min(spending, capped monthly × 12)' },
     capMonthlyAmount: { title: 'Capped monthly withdrawal', text: 'Maximum monthly spending (after this cap applies). Debt payments are still added on top.', formula: 'Total withdrawal = min(calculated spending, cap) + required debt payment' },
     debt_name: { title: 'Debt name', text: 'Label for this debt (for your reference only).', formula: 'No effect on calculation' },
     debt_mode: { title: 'Debt type', text: 'How the debt is paid down.', formula: 'Monthly instalment: Balance − (Monthly instalment × 12) per year\nTotal debt (amortized): uses interest rate + end year' },
@@ -1434,6 +1458,12 @@
     ui.capToggle.setAttribute('aria-checked', String(capEnabled));
     ui.capToggleLabel.textContent = capEnabled ? 'On' : 'Off';
     ui.capFields.classList.toggle('hidden', !capEnabled);
+    const trigger = inputs.capTrigger ? inputs.capTrigger.value : 'age';
+    const showAge = trigger !== 'amount';
+    if (ui.capStartAgeField) {
+      ui.capStartAgeField.classList.toggle('hidden', !showAge);
+      inputs.capStartAge.disabled = !showAge;
+    }
   }
 
   function updateHints(state) {
@@ -1595,6 +1625,7 @@
         setCap(!capEnabled);
       }
     });
+    inputs.capTrigger.addEventListener('change', () => { syncCapUI(); });
 
     // Display mode
     document.querySelectorAll('.segmented-btn[data-display]').forEach((btn) => {

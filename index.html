@@ -177,7 +177,7 @@
               <div class="sub-panel-head">
                 <div class="sub-panel-copy">
                   <p class="sub-panel-title">Withdrawal cap (optional)</p>
-                  <p class="sub-panel-sub">Cap monthly spending from a chosen age (e.g. take RM 7,000/month from age 60 instead of full 4%).</p>
+                  <p class="sub-panel-sub">Cap monthly spending by age or when available/month exceeds the cap (e.g. limit to RM 7,000/month).</p>
                 </div>
                 <div class="toggle-row sub-panel-toggle">
                   <button type="button" class="toggle" id="capToggle" role="switch" aria-checked="false" aria-label="Toggle withdrawal cap">
@@ -188,6 +188,14 @@
               </div>
               <div class="field-grid sub-panel-fields" id="capFields">
                 <label class="field">
+                  <span>Cap starts when</span>
+                  <select id="capTrigger">
+                    <option value="age" selected>Reaches selected age</option>
+                    <option value="amount">Available/month exceeds cap</option>
+                    <option value="either">Age or available/month exceeds cap</option>
+                  </select>
+                </label>
+                <label class="field" id="capStartAgeField">
                   <span>Cap starts at age</span>
                   <input type="number" id="capStartAge" min="0" max="120" step="1" value="60">
                 </label>
@@ -205,7 +213,7 @@
               </div>
             </div>
 
-            <p class="field-hint">Withdrawal pool = portfolio − debt (before 60). From age 60 onward, EPF is combined into the pool (portfolio + EPF − debt). Withdrawal is taken from this pool. When cap is on, spending is limited to the capped monthly amount from the chosen age (debt payments still apply).</p>
+            <p class="field-hint">Withdrawal pool = portfolio − debt (before 60). From age 60 onward, EPF is combined into the pool (portfolio + EPF − debt). Withdrawal is taken from this pool. When cap is on, spending is limited to the capped monthly amount based on the selected trigger (age and/or when available/month exceeds the cap). Debt payments still apply.</p>
           </div>
         </div>
       </section>
