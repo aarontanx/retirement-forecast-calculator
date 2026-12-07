@@ -405,6 +405,15 @@ input[type="number"] {
   border-color: #c5d3cf;
   color: var(--ink);
 }
+.btn-ghost[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: #b9d9d1;
+  color: var(--accent-ink);
+}
+.btn-ghost[aria-pressed="true"]:hover {
+  background: #ddefe9;
+  color: var(--accent-ink);
+}
 
 /* Results */
 .results-panel {
@@ -599,6 +608,14 @@ input[type="number"] {
 .table-head {
   padding: 0 20px;
 }
+.table-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+}
 .chart-head h3, .table-head h3 {
   margin: 0 0 4px;
   font-size: 16px;
@@ -677,6 +694,18 @@ input[type="number"] {
   border-spacing: 0;
   font-size: 12px;
   min-width: 1280px;
+}
+/* Grouped EPF / Portfolio: hide detail columns, keep only the end value */
+.forecast-table.is-epf-grouped .col-epf-detail,
+.forecast-table.is-portfolio-grouped .col-portfolio-detail {
+  display: none;
+}
+.forecast-table.is-epf-grouped:not(.is-portfolio-grouped),
+.forecast-table.is-portfolio-grouped:not(.is-epf-grouped) {
+  min-width: 1060px;
+}
+.forecast-table.is-epf-grouped.is-portfolio-grouped {
+  min-width: 860px;
 }
 .forecast-table th,
 .forecast-table td {

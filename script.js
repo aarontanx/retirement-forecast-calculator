@@ -90,7 +90,10 @@
     capStartAgeField: $('capStartAgeField'),
     resetBtn: $('resetBtn'),
     toggleTableBtn: $('toggleTableBtn'),
+    toggleEpfGroupBtn: $('toggleEpfGroupBtn'),
+    togglePortfolioGroupBtn: $('togglePortfolioGroupBtn'),
     tableWrap: $('tableWrap'),
+    forecastTable: $('forecastTable'),
     forecastBody: $('forecastBody'),
     chart: $('chart'),
     chartEmpty: $('chartEmpty'),
@@ -119,6 +122,8 @@
   let inflationEnabled = DEFAULTS.inflationEnabled;
   let capEnabled = DEFAULTS.capEnabled;
   let displayMode = DEFAULTS.displayMode; // 'nominal' | 'real'
+  let epfGrouped = false;
+  let portfolioGrouped = false;
   let activeSeries = {
     netWorth: true,
     portfolio: true,
@@ -973,12 +978,12 @@
         <td class="sticky-col sticky-col-1"${phaseTip}><span class="phase-pill ${phaseClass}">${escapeHtml(phaseLabel)}</span></td>
         <td class="sticky-col sticky-col-2"${yearTip}>${r.year}</td>
         <td class="sticky-col sticky-col-3"${ageTip}>${r.age}</td>
-        <td class="num"${epfContribTip}>${r.addEPF > 0 ? fmtNum(Math.round(d(r.addEPF))) : '—'}</td>
-        <td class="num"${epfGrowthTip}>${fmtNum(Math.round(d(r.epfGrowth)))}</td>
-        <td class="num"${epfEndTip}>${fmtNum(Math.round(d(r.endEPF)))}${r.epfUnlocked ? '' : ' <span style="color:#a0a8a6;font-size:10px">(locked)</span>'}</td>
-        <td class="num"${portContribTip}>${r.addPortfolio > 0 ? fmtNum(Math.round(d(r.addPortfolio))) : '—'}</td>
-        <td class="num"${portGrowthTip}>${fmtNum(Math.round(d(r.portfolioGrowth)))}</td>
-        <td class="num"${portEndTip}>${fmtNum(Math.round(d(r.endPortfolio)))}${portfolioTrend}</td>
+        <td class="num col-epf-detail"${epfContribTip}>${r.addEPF > 0 ? fmtNum(Math.round(d(r.addEPF))) : '—'}</td>
+        <td class="num col-epf-detail"${epfGrowthTip}>${fmtNum(Math.round(d(r.epfGrowth)))}</td>
+        <td class="num col-epf-end"${epfEndTip}>${fmtNum(Math.round(d(r.endEPF)))}${r.epfUnlocked ? '' : ' <span style="color:#a0a8a6;font-size:10px">(locked)</span>'}</td>
+        <td class="num col-portfolio-detail"${portContribTip}>${r.addPortfolio > 0 ? fmtNum(Math.round(d(r.addPortfolio))) : '—'}</td>
+        <td class="num col-portfolio-detail"${portGrowthTip}>${fmtNum(Math.round(d(r.portfolioGrowth)))}</td>
+        <td class="num col-portfolio-end"${portEndTip}>${fmtNum(Math.round(d(r.endPortfolio)))}${portfolioTrend}</td>
         <td class="num"${combinedEndTip}><strong>${fmtNum(Math.round(d(combinedEnd)))}</strong>${combinedTrend}${r.epfUnlocked ? '' : ' <span style="color:#a0a8a6;font-size:10px">(EPF locked)</span>'}</td>
         <td class="num"${combinedReturnTip}>${fmtNum(Math.round(d(combinedReturn)))}</td>
         <td class="num"${withdrawalTip}>${r.withdrawal > 0 ? `${fmtNum(Math.round(d(r.withdrawal)))} <span style="color:#7a8789;font-size:10px">(${withdrawalPct.toFixed(1)}%)</span>` : '—'}</td>
@@ -1470,6 +1475,33 @@
     }
   }
 
+  function syncTableGroupUI() {
+    const table = ui.forecastTable;
+    if (table) {
+      table.classList.toggle('is-epf-grouped', epfGrouped);
+      table.classList.toggle('is-portfolio-grouped', portfolioGrouped);
+    }
+    if (ui.toggleEpfGroupBtn) {
+      ui.toggleEpfGroupBtn.setAttribute('aria-pressed', String(epfGrouped));
+      ui.toggleEpfGroupBtn.textContent = epfGrouped ? 'EPF: Grouped' : 'EPF: Detailed';
+      ui.toggleEpfGroupBtn.title = epfGrouped
+        ? 'Show EPF contribution and growth columns'
+        : 'Group EPF into one column (final value only)';
+    }
+    if (ui.togglePortfolioGroupBtn) {
+      ui.togglePortfolioGroupBtn.setAttribute('aria-pressed', String(portfolioGrouped));
+      ui.togglePortfolioGroupBtn.textContent = portfolioGrouped ? 'Portfolio: Grouped' : 'Portfolio: Detailed';
+      ui.togglePortfolioGroupBtn.title = portfolioGrouped
+        ? 'Show Portfolio contribution and growth columns'
+        : 'Group Portfolio into one column (final value only)';
+    }
+    // Shorten the remaining end-value headers while grouped
+    const epfHead = document.querySelector('th[data-tip="col_epf_end"] .th-tip');
+    if (epfHead) epfHead.textContent = epfGrouped ? 'EPF' : 'EPF (end)';
+    const portHead = document.querySelector('th[data-tip="col_portfolio_end"] .th-tip');
+    if (portHead) portHead.textContent = portfolioGrouped ? 'Portfolio' : 'Portfolio (end)';
+  }
+
   function updateHints(state) {
     const years = Math.max(0, state.retireAge - state.currentAge);
     ui.yearsToRetireHint.textContent = years === 0
@@ -1663,6 +1695,20 @@
       ui.tableWrap.classList.toggle('hidden', expanded);
     });
 
+    // Table column grouping (EPF / Portfolio)
+    if (ui.toggleEpfGroupBtn) {
+      ui.toggleEpfGroupBtn.addEventListener('click', () => {
+        epfGrouped = !epfGrouped;
+        syncTableGroupUI();
+      });
+    }
+    if (ui.togglePortfolioGroupBtn) {
+      ui.togglePortfolioGroupBtn.addEventListener('click', () => {
+        portfolioGrouped = !portfolioGrouped;
+        syncTableGroupUI();
+      });
+    }
+
     // Reset
     ui.resetBtn.addEventListener('click', () => {
       Object.keys(DEFAULTS).forEach((key) => {
@@ -1688,6 +1734,9 @@
       renderDebts();
       syncInflationUI();
       syncCapUI();
+      epfGrouped = false;
+      portfolioGrouped = false;
+      syncTableGroupUI();
       // reset display mode buttons
       document.querySelectorAll('.segmented-btn[data-display]').forEach(b => {
         const active = b.dataset.display === displayMode;
@@ -1730,6 +1779,7 @@
     renderDebts();
     syncInflationUI();
     syncCapUI();
+    syncTableGroupUI();
     syncRetireYearFromAge();
     bindEvents();
     initTooltips();

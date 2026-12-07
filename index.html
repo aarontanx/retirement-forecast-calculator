@@ -297,7 +297,11 @@
               <h3>Year-by-year breakdown</h3>
               <p class="chart-sub">All values in RM. EPF is shown separately until age 60, then combined into the accessible pool. Withdrawal comes from portfolio before 60, and from the combined portfolio+EPF pool after 60.</p>
             </div>
-            <button type="button" class="btn-ghost" id="toggleTableBtn" aria-expanded="true" aria-controls="tableWrap">Collapse</button>
+            <div class="table-controls">
+              <button type="button" class="btn-ghost btn-small table-group-btn" id="toggleEpfGroupBtn" aria-pressed="false" title="Group EPF into one column (final value only)">EPF: Detailed</button>
+              <button type="button" class="btn-ghost btn-small table-group-btn" id="togglePortfolioGroupBtn" aria-pressed="false" title="Group Portfolio into one column (final value only)">Portfolio: Detailed</button>
+              <button type="button" class="btn-ghost" id="toggleTableBtn" aria-expanded="true" aria-controls="tableWrap">Collapse</button>
+            </div>
           </div>
           <div class="table-wrap" id="tableWrap">
             <table class="forecast-table" id="forecastTable">
@@ -306,12 +310,12 @@
                   <th class="sticky-col sticky-col-1" data-tip="col_phase"><span class="th-tip">Phase</span></th>
                   <th class="sticky-col sticky-col-2" data-tip="col_year"><span class="th-tip">Year</span></th>
                   <th class="sticky-col sticky-col-3" data-tip="col_age"><span class="th-tip">Age</span></th>
-                  <th class="num" data-tip="col_epf_contrib"><span class="th-tip">EPF contrib.</span></th>
-                  <th class="num" data-tip="col_epf_growth"><span class="th-tip">EPF growth</span></th>
-                  <th class="num" data-tip="col_epf_end"><span class="th-tip">EPF (end)</span></th>
-                  <th class="num" data-tip="col_portfolio_contrib"><span class="th-tip">Portfolio contrib.</span></th>
-                  <th class="num" data-tip="col_portfolio_growth"><span class="th-tip">Portfolio growth</span></th>
-                  <th class="num" data-tip="col_portfolio_end"><span class="th-tip">Portfolio (end)</span></th>
+                  <th class="num col-epf-detail" data-tip="col_epf_contrib"><span class="th-tip">EPF contrib.</span></th>
+                  <th class="num col-epf-detail" data-tip="col_epf_growth"><span class="th-tip">EPF growth</span></th>
+                  <th class="num col-epf-end" data-tip="col_epf_end"><span class="th-tip">EPF (end)</span></th>
+                  <th class="num col-portfolio-detail" data-tip="col_portfolio_contrib"><span class="th-tip">Portfolio contrib.</span></th>
+                  <th class="num col-portfolio-detail" data-tip="col_portfolio_growth"><span class="th-tip">Portfolio growth</span></th>
+                  <th class="num col-portfolio-end" data-tip="col_portfolio_end"><span class="th-tip">Portfolio (end)</span></th>
                   <th class="num" data-tip="col_combined_end"><span class="th-tip">Combined P+EPF (end)</span></th>
                   <th class="num" data-tip="col_combined_return"><span class="th-tip">Combined return</span></th>
                   <th class="num" data-tip="col_withdrawal"><span class="th-tip">Withdrawal</span></th>
