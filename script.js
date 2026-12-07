@@ -38,8 +38,8 @@
     inflationRate: 3,
     displayMode: 'nominal',
     debts: [
-      { name: 'Home loan', mode: 'monthly', balance: 200000, monthlyInstalment: 1800, interestRate: 4.5, endYear: 2040 },
-      { name: 'Car loan', mode: 'monthly', balance: 35000, monthlyInstalment: 900, interestRate: 3.5, endYear: 2029 }
+      { name: 'Home loan', mode: 'monthly', balance: 150000, monthlyInstalment: 1800, interestRate: 4.5, endYear: 2035 },
+      { name: 'Car loan', mode: 'monthly', balance: 150000, monthlyInstalment: 1800, interestRate: 3.5, endYear: 2035 }
     ]
   };
 
@@ -161,8 +161,8 @@
   function makeDefaultDebts() {
     const year = new Date().getFullYear();
     return [
-      { id: debtIdCounter++, name: 'Home loan', mode: 'monthly', balance: 200000, monthlyInstalment: 1800, interestRate: 4.5, endYear: Math.max(year + 1, 2040) },
-      { id: debtIdCounter++, name: 'Car loan', mode: 'monthly', balance: 35000, monthlyInstalment: 900, interestRate: 3.5, endYear: Math.max(year + 1, 2029) }
+      { id: debtIdCounter++, name: 'Home loan', mode: 'monthly', balance: 150000, monthlyInstalment: 1800, interestRate: 4.5, endYear: Math.max(year + 1, 2035) },
+      { id: debtIdCounter++, name: 'Car loan', mode: 'monthly', balance: 150000, monthlyInstalment: 1800, interestRate: 3.5, endYear: Math.max(year + 1, 2035) }
     ];
   }
 
