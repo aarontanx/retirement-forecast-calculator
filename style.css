@@ -1123,6 +1123,12 @@ input[type="number"] {
   color: #fff;
   white-space: nowrap;
 }
+.chart-hover-tip .cht-note {
+  margin-top: 6px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #a8bfba;
+}
 
 /* Sub panel */
 .sub-panel {
