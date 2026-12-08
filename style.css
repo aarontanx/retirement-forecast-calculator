@@ -693,7 +693,7 @@ input[type="number"] {
   border-collapse: separate;
   border-spacing: 0;
   font-size: 12px;
-  min-width: 1280px;
+  min-width: 1440px;
 }
 /* Grouped EPF / Portfolio: hide detail columns, keep only the end value */
 .forecast-table.is-epf-grouped .col-epf-detail,
@@ -702,10 +702,33 @@ input[type="number"] {
 }
 .forecast-table.is-epf-grouped:not(.is-portfolio-grouped),
 .forecast-table.is-portfolio-grouped:not(.is-epf-grouped) {
-  min-width: 1060px;
+  min-width: 1220px;
 }
 .forecast-table.is-epf-grouped.is-portfolio-grouped {
-  min-width: 860px;
+  min-width: 1000px;
+}
+/* Column groups: Balances / Flows / Spending */
+.forecast-table .group-head-row th.group-head {
+  top: 0;
+  z-index: 5;
+  height: 36px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  text-align: center;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border-bottom: 1px solid #dbe5e2;
+}
+.forecast-table thead tr.group-head-row + tr th {
+  top: var(--group-head-h, 36px);
+}
+.forecast-table th.gt-balances { background: #eef4f1; }
+.forecast-table th.gt-flows { background: #fbf3e7; }
+.forecast-table th.gt-spending { background: #eef1f8; }
+.forecast-table th.group-start,
+.forecast-table td.group-start {
+  border-left: 2px solid #c8d6d0;
 }
 .forecast-table th,
 .forecast-table td {

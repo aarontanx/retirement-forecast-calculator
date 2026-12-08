@@ -295,7 +295,7 @@
           <div class="table-head">
             <div>
               <h3>Year-by-year breakdown</h3>
-              <p class="chart-sub">All values in RM. EPF is shown separately until age 60, then combined into the accessible pool. Withdrawal comes from portfolio before 60, and from the combined portfolio+EPF pool after 60.</p>
+              <p class="chart-sub">All values in RM, grouped as <strong>Balances</strong> (end of year) → <strong>This year's flows</strong> → <strong>Spending</strong>. Accessible (end) = portfolio − debt before 60, then portfolio + EPF − debt. Use the EPF / Portfolio toggles to collapse detail columns.</p>
             </div>
             <div class="table-controls">
               <button type="button" class="btn-ghost btn-small table-group-btn" id="toggleEpfGroupBtn" aria-pressed="false" title="Group EPF into one column (final value only)">EPF: Detailed</button>
@@ -306,24 +306,31 @@
           <div class="table-wrap" id="tableWrap">
             <table class="forecast-table" id="forecastTable">
               <thead>
+                <tr class="group-head-row">
+                  <th class="sticky-col sticky-col-1" rowspan="2" data-tip="col_phase"><span class="th-tip">Phase</span></th>
+                  <th class="sticky-col sticky-col-2" rowspan="2" data-tip="col_year"><span class="th-tip">Year</span></th>
+                  <th class="sticky-col sticky-col-3" rowspan="2" data-tip="col_age"><span class="th-tip">Age</span></th>
+                  <th class="group-head gt-balances" colspan="6" data-group-head="balances" data-tip="group_balances"><span class="th-tip">Balances (end of year)</span></th>
+                  <th class="group-head gt-flows" colspan="5" data-group-head="flows" data-tip="group_flows"><span class="th-tip">This year's flows</span></th>
+                  <th class="group-head gt-spending" colspan="5" data-group-head="spending" data-tip="group_spending"><span class="th-tip">Spending &amp; outcome</span></th>
+                </tr>
                 <tr>
-                  <th class="sticky-col sticky-col-1" data-tip="col_phase"><span class="th-tip">Phase</span></th>
-                  <th class="sticky-col sticky-col-2" data-tip="col_year"><span class="th-tip">Year</span></th>
-                  <th class="sticky-col sticky-col-3" data-tip="col_age"><span class="th-tip">Age</span></th>
-                  <th class="num col-epf-detail" data-tip="col_epf_contrib"><span class="th-tip">EPF contrib.</span></th>
-                  <th class="num col-epf-detail" data-tip="col_epf_growth"><span class="th-tip">EPF growth</span></th>
-                  <th class="num col-epf-end" data-tip="col_epf_end"><span class="th-tip">EPF (end)</span></th>
-                  <th class="num col-portfolio-detail" data-tip="col_portfolio_contrib"><span class="th-tip">Portfolio contrib.</span></th>
-                  <th class="num col-portfolio-detail" data-tip="col_portfolio_growth"><span class="th-tip">Portfolio growth</span></th>
-                  <th class="num col-portfolio-end" data-tip="col_portfolio_end"><span class="th-tip">Portfolio (end)</span></th>
-                  <th class="num" data-tip="col_combined_end"><span class="th-tip">Combined P+EPF (end)</span></th>
-                  <th class="num" data-tip="col_combined_return"><span class="th-tip">Combined return</span></th>
-                  <th class="num" data-tip="col_withdrawal"><span class="th-tip">Withdrawal</span></th>
-                  <th class="num" data-tip="col_available_after_debt"><span class="th-tip">Available after debt</span></th>
-                  <th class="num" data-tip="col_net_change"><span class="th-tip">Net change</span></th>
-                  <th class="num" data-tip="col_debt_end"><span class="th-tip">Debt (end)</span></th>
-                  <th class="num" data-tip="col_net_worth"><span class="th-tip">Net worth</span></th>
-                  <th class="num" data-tip="col_spend_day"><span class="th-tip">Spend / day</span></th>
+                  <th class="num col-portfolio-end gt-balances" data-tip="col_portfolio_end"><span class="th-tip">Portfolio (end)</span></th>
+                  <th class="num col-epf-end gt-balances" data-tip="col_epf_end"><span class="th-tip">EPF (end)</span></th>
+                  <th class="num gt-balances" data-tip="col_combined_end"><span class="th-tip">Combined P+EPF (end)</span></th>
+                  <th class="num gt-balances" data-tip="col_debt_end"><span class="th-tip">Debt (end)</span></th>
+                  <th class="num gt-balances" data-tip="col_accessible_end"><span class="th-tip">Accessible (end)</span></th>
+                  <th class="num gt-balances" data-tip="col_net_worth"><span class="th-tip">Net worth</span></th>
+                  <th class="num col-portfolio-detail col-flows-cell gt-flows" data-tip="col_portfolio_contrib"><span class="th-tip">Portfolio contrib.</span></th>
+                  <th class="num col-epf-detail col-flows-cell gt-flows" data-tip="col_epf_contrib"><span class="th-tip">EPF contrib.</span></th>
+                  <th class="num col-portfolio-detail col-flows-cell gt-flows" data-tip="col_portfolio_growth"><span class="th-tip">Portfolio growth</span></th>
+                  <th class="num col-epf-detail col-flows-cell gt-flows" data-tip="col_epf_growth"><span class="th-tip">EPF growth</span></th>
+                  <th class="num col-flows-cell gt-flows" data-tip="col_combined_return"><span class="th-tip">Combined return</span></th>
+                  <th class="num group-start gt-spending" data-tip="col_withdrawal"><span class="th-tip">Withdrawal</span></th>
+                  <th class="num gt-spending" data-tip="col_available_after_debt"><span class="th-tip">Available after debt</span></th>
+                  <th class="num gt-spending" data-tip="col_available_month"><span class="th-tip">Available/month</span></th>
+                  <th class="num gt-spending" data-tip="col_spend_day"><span class="th-tip">Spend / day</span></th>
+                  <th class="num gt-spending" data-tip="col_net_change"><span class="th-tip">Net change</span></th>
                 </tr>
               </thead>
               <tbody id="forecastBody">

@@ -973,6 +973,22 @@
         'Portfolio plus EPF minus debt.',
         `${rm(r.endPortfolio)} + ${rm(r.endEPF)} − ${rm(r.endDebt)} = ${rm(r.netWorth)}${realNote(r.index)}`
       );
+      const accessibleEndTip = tipAttrs(
+        'Accessible (end)',
+        r.epfUnlocked
+          ? 'Spendable pool at end of year from age 60: portfolio + EPF − debt.'
+          : 'Spendable pool at end of year before 60: portfolio − debt only. EPF is locked and not counted here.',
+        `${rm(r.endPortfolio)} − ${rm(r.endDebt)}${r.epfUnlocked ? ` + ${rm(r.endEPF)}` : ` (EPF ${rm(r.endEPF)} locked, excluded)`} = ${rm(r.accessibleEnd)}${realNote(r.index)}`
+      );
+      const availableMonthTip = tipAttrs(
+        'Available/month',
+        r.withdrawal > 0
+          ? `Monthly amount left after debt payments, based on ${r.epfUnlocked ? 'portfolio + EPF (age 60+)' : 'portfolio only (EPF locked until 60)'}.`
+          : 'No withdrawal this year. (Chart hover shows a pool-based available/month at any age: portfolio only until 60, then portfolio + EPF.)',
+        r.withdrawal > 0
+          ? `Available after debt = ${rm(availableAfterDebt)}\nAvailable/month = ${rm(availableAfterDebt)} / 12 = ${rm(availableAfterDebt / 12)}${realNote(r.index)}`
+          : `No withdrawal this year${realNote(r.index)}`
+      );
       const dailySpend = d(availableAfterDebt) / 365;
       const spendDayTip = tipAttrs(
         'Spend / day',
@@ -989,31 +1005,35 @@
       }
       const portfolioTrend = trendArrow(r.endPortfolio, prev ? prev.endPortfolio : 0);
       const combinedTrend = trendArrow(combinedEnd, prev ? (prev.endPortfolio + prev.endEPF) : 0);
+      const accessibleTrend = trendArrow(r.accessibleEnd, prev ? prev.accessibleEnd : 0);
 
       tr.innerHTML = `
         <td class="sticky-col sticky-col-1"${phaseTip}><span class="phase-pill ${phaseClass}">${escapeHtml(phaseLabel)}</span></td>
         <td class="sticky-col sticky-col-2"${yearTip}>${r.year}</td>
         <td class="sticky-col sticky-col-3"${ageTip}>${r.age}</td>
-        <td class="num col-epf-detail"${epfContribTip}>${r.addEPF > 0 ? fmtNum(Math.round(d(r.addEPF))) : '—'}</td>
-        <td class="num col-epf-detail"${epfGrowthTip}>${fmtNum(Math.round(d(r.epfGrowth)))}</td>
-        <td class="num col-epf-end"${epfEndTip}>${fmtNum(Math.round(d(r.endEPF)))}${r.epfUnlocked ? '' : ' <span style="color:#a0a8a6;font-size:10px">(locked)</span>'}</td>
-        <td class="num col-portfolio-detail"${portContribTip}>${r.addPortfolio > 0 ? fmtNum(Math.round(d(r.addPortfolio))) : '—'}</td>
-        <td class="num col-portfolio-detail"${portGrowthTip}>${fmtNum(Math.round(d(r.portfolioGrowth)))}</td>
         <td class="num col-portfolio-end"${portEndTip}>${fmtNum(Math.round(d(r.endPortfolio)))}${portfolioTrend}</td>
+        <td class="num col-epf-end"${epfEndTip}>${fmtNum(Math.round(d(r.endEPF)))}${r.epfUnlocked ? '' : ' <span style="color:#a0a8a6;font-size:10px">(locked)</span>'}</td>
         <td class="num"${combinedEndTip}><strong>${fmtNum(Math.round(d(combinedEnd)))}</strong>${combinedTrend}${r.epfUnlocked ? '' : ' <span style="color:#a0a8a6;font-size:10px">(EPF locked)</span>'}</td>
-        <td class="num"${combinedReturnTip}>${fmtNum(Math.round(d(combinedReturn)))}</td>
-        <td class="num"${withdrawalTip}>${r.withdrawal > 0 ? `${fmtNum(Math.round(d(r.withdrawal)))} <span style="color:#7a8789;font-size:10px">(${withdrawalPct.toFixed(1)}%)</span>` : '—'}</td>
-        <td class="num ${availableAfterDebtClass}"${availableAfterDebtTip}>${r.withdrawal > 0 ? fmtNum(Math.round(d(availableAfterDebt))) : '—'}</td>
-        <td class="num ${netChangeClass}"${netChangeTip}>${fmtNum(Math.round(d(netChange)))}</td>
         <td class="num ${r.endDebt > 0 ? 'neg' : ''}"${debtEndTip}>${fmtNum(Math.round(d(r.endDebt)))}</td>
+        <td class="num"${accessibleEndTip}><strong>${fmtNum(Math.round(d(r.accessibleEnd)))}</strong>${accessibleTrend}</td>
         <td class="num"${netWorthTip}>${fmtNum(Math.round(d(r.netWorth)))}</td>
+        <td class="num col-portfolio-detail col-flows-cell"${portContribTip}>${r.addPortfolio > 0 ? fmtNum(Math.round(d(r.addPortfolio))) : '—'}</td>
+        <td class="num col-epf-detail col-flows-cell"${epfContribTip}>${r.addEPF > 0 ? fmtNum(Math.round(d(r.addEPF))) : '—'}</td>
+        <td class="num col-portfolio-detail col-flows-cell"${portGrowthTip}>${fmtNum(Math.round(d(r.portfolioGrowth)))}</td>
+        <td class="num col-epf-detail col-flows-cell"${epfGrowthTip}>${fmtNum(Math.round(d(r.epfGrowth)))}</td>
+        <td class="num col-flows-cell"${combinedReturnTip}>${fmtNum(Math.round(d(combinedReturn)))}</td>
+        <td class="num group-start"${withdrawalTip}>${r.withdrawal > 0 ? `${fmtNum(Math.round(d(r.withdrawal)))} <span style="color:#7a8789;font-size:10px">(${withdrawalPct.toFixed(1)}%)</span>` : '—'}</td>
+        <td class="num ${availableAfterDebtClass}"${availableAfterDebtTip}>${r.withdrawal > 0 ? fmtNum(Math.round(d(availableAfterDebt))) : '—'}</td>
+        <td class="num ${availableAfterDebtClass}"${availableMonthTip}>${r.withdrawal > 0 ? fmtNum(Math.round(d(availableAfterDebt) / 12)) : '—'}</td>
         <td class="num"${spendDayTip}>${r.withdrawal > 0 ? fmtNum(Math.round(dailySpend)) : '—'}</td>
+        <td class="num ${netChangeClass}"${netChangeTip}>${fmtNum(Math.round(d(netChange)))}</td>
       `;
       frag.appendChild(tr);
     });
 
     tbody.innerHTML = '';
     tbody.appendChild(frag);
+    syncTableGroupUI();
   }
 
   // --------------------------------------------------
@@ -1216,14 +1236,19 @@
     col_portfolio_contrib: { title: 'Portfolio contribution', text: 'Amount added to your portfolio this year (while working only).', formula: 'If working: Annual portfolio addition\nIf retired: 0' },
     col_portfolio_growth: { title: 'Portfolio growth', text: 'Return earned on the portfolio this year.', formula: 'Portfolio growth = (Start portfolio + Portfolio contribution) × Portfolio growth rate' },
     col_portfolio_end: { title: 'Portfolio (end)', text: 'Portfolio balance at end of year after contribution, growth, and withdrawal.', formula: 'End portfolio = Start portfolio + Contribution + Growth − Portfolio withdrawal' },
+    group_balances: { title: 'Balances (end of year)', text: 'What you own and owe at the end of each year: portfolio, EPF, combined total, debt, accessible (spendable) pool, and net worth.', formula: 'Accessible (end) = Portfolio − Debt before 60\nAccessible (end) = Portfolio + EPF − Debt from 60\nNet worth = Portfolio + EPF − Debt (always includes EPF)' },
+    group_flows: { title: "This year's flows", text: 'Money added and earned during the year: contributions first, then growth, then the combined return.', formula: 'Combined return = Portfolio growth + EPF growth' },
+    group_spending: { title: 'Spending & outcome', text: 'What is withdrawn, what remains available to spend (per year, per month, per day), and the net change after withdrawal.', formula: 'Available/month = Available after debt / 12\nNet change = Combined return − Withdrawal' },
     col_combined_end: { title: 'Combined P+EPF (end)', text: 'Total of portfolio and EPF at end of year.', formula: 'Combined = Portfolio (end) + EPF (end)\nNote: EPF is still treated as locked until age 60 for withdrawal rules.' },
+    col_accessible_end: { title: 'Accessible (end)', text: 'The pool you could actually draw on at year-end. Before 60 EPF is locked and excluded; from 60 EPF is included. Compare with Net worth to see how much is locked in EPF.', formula: 'Before 60: Portfolio (end) − Debt (end)\nFrom 60: Portfolio (end) + EPF (end) − Debt (end)' },
+    col_available_month: { title: 'Available/month', text: 'Monthly amount available after debt payments in years with a withdrawal. Based on portfolio only before 60 (EPF locked), and on portfolio + EPF from 60 onward. (Chart hover shows this pool-based amount at any age.)', formula: 'Available/month = Available after debt / 12' },
     col_combined_return: { title: 'Combined return', text: 'Total growth from portfolio and EPF this year.', formula: 'Combined return = Portfolio growth + EPF growth' },
     col_withdrawal: { title: 'Withdrawal', text: 'Amount withdrawn this year based on the withdrawal rule.', formula: 'Before 60: (Start portfolio − Start debt) × Withdrawal rate\nFrom 60: (Start portfolio + Start EPF − Start debt) × Withdrawal rate\nApplied only when timing condition is met (after retirement / every year)' },
     col_available_after_debt: { title: 'Available after debt', text: 'How much of the withdrawal remains after debt payments for the year. Withdrawal is based on portfolio only before 60 (EPF locked), and on portfolio + EPF from 60 onward. Shown only in years with a withdrawal.', formula: 'Before 60: Accessible pool = Portfolio − Debt\nFrom 60: Accessible pool = Portfolio + EPF − Debt\nAvailable after debt = Withdrawal − Debt payment\nAvailable/month = Available after debt / 12' },
     col_net_change: { title: 'Net change', text: 'How much the combined balance changed after returns and withdrawal.', formula: 'Net change = Combined return − Withdrawal' },
     col_debt_end: { title: 'Debt (end)', text: 'Total remaining debt across all debts at end of year.', formula: "For each debt: End debt = Start debt + Interest − Payment\nDebt (end) = sum of all debts' end balances" },
     col_net_worth: { title: 'Net worth', text: 'Total assets minus debt at end of year.', formula: 'Net worth = Portfolio (end) + EPF (end) − Debt (end)' },
-    col_spend_day: { title: 'Spend / day', text: "Daily spending equivalent of this year's withdrawal.", formula: 'Spend / day = Withdrawal / 365' }
+    col_spend_day: { title: 'Spend / day', text: "Daily spending equivalent of what is available after debt payments.", formula: 'Spend / day = Available after debt / 365' }
   };
 
   let tooltipEl = null;
@@ -1521,6 +1546,30 @@
     if (epfHead) epfHead.textContent = epfGrouped ? 'EPF' : 'EPF (end)';
     const portHead = document.querySelector('th[data-tip="col_portfolio_end"] .th-tip');
     if (portHead) portHead.textContent = portfolioGrouped ? 'Portfolio' : 'Portfolio (end)';
+    // Super-header spans follow the hidden detail columns
+    const flowsHead = document.querySelector('th[data-group-head="flows"]');
+    if (flowsHead) flowsHead.colSpan = 5 - (epfGrouped ? 2 : 0) - (portfolioGrouped ? 2 : 0);
+    const balancesHead = document.querySelector('th[data-group-head="balances"]');
+    if (balancesHead) balancesHead.colSpan = 6;
+    const spendingHead = document.querySelector('th[data-group-head="spending"]');
+    if (spendingHead) spendingHead.colSpan = 5;
+    // Measure the group header row so the second header row sticks below it
+    const groupRow = document.querySelector('#forecastTable .group-head-row');
+    if (table && groupRow && groupRow.offsetHeight > 0) {
+      table.style.setProperty('--group-head-h', groupRow.offsetHeight + 'px');
+    }
+    // Put the group separator on the first *visible* flows cell
+    const flowCells = document.querySelectorAll('#forecastTable .col-flows-cell');
+    let flowSeparatorPlaced = false;
+    flowCells.forEach((cell) => {
+      const visible = getComputedStyle(cell).display !== 'none';
+      if (!flowSeparatorPlaced && visible) {
+        cell.classList.add('group-start');
+        flowSeparatorPlaced = true;
+      } else {
+        cell.classList.remove('group-start');
+      }
+    });
   }
 
   function updateHints(state) {
@@ -1781,6 +1830,7 @@
         const state = readState();
         const sim = simulate(state);
         renderChart(state, sim);
+        syncTableGroupUI();
       }, 100);
     });
   }
@@ -1806,6 +1856,7 @@
     initTooltips();
     initChartHover();
     recalc();
+    requestAnimationFrame(() => syncTableGroupUI());
   }
 
   if (document.readyState === 'loading') {
