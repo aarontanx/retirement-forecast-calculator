@@ -8,7 +8,7 @@
  * - Contributions happen only while working (age < retirement age).
  * - Growth applied to (start balance + annual contributions).
  * - Withdrawal is taken after growth: portfolio first, then EPF only when unlocked.
- * - EPF is locked until age 60.
+ * - EPF is locked until age 55.
  * - Debt payments while working are covered by income/cashflow, not by the
  *   portfolio/EPF. After retirement, debt payments are funded from the withdrawal.
  * - Debt monthly mode: fixed instalment, no interest modelling.
@@ -51,6 +51,9 @@
       { name: 'Car loan', mode: 'monthly', balance: 140000, monthlyInstalment: 1800, interestRate: 3.5, endYear: 2035 }
     ]
   };
+
+  // EPF is locked until this age, then it joins the accessible pool.
+  const EPF_UNLOCK_AGE = 55;
 
   // --------------------------------------------------
   // DOM
@@ -419,7 +422,7 @@
       const isStartYear = false;
       const isWorking = age < opts.retireAge;
       const isRetired = age >= opts.retireAge;
-      const epfUnlocked = age >= 60;
+      const epfUnlocked = age >= EPF_UNLOCK_AGE;
       const phase = !isWorking ? (epfUnlocked ? 'Retired (EPF unlocked)' : 'Retired') : 'Working';
       const phaseShort = !isWorking ? (epfUnlocked ? 'Retired + EPF' : 'Retired') : 'Working';
 
@@ -458,7 +461,7 @@
 
       let withdrawal = 0;
       // Spending need from the accessible pool for this age:
-      // portfolio only before 60; portfolio + EPF from 60 onward.
+      // portfolio only before 55; portfolio + EPF from 55 onward.
       // Stored even in years with no withdrawal so "available/month"
       // can be based on the accessible pool at any age.
       let spendingNeedAnnual = 0;
@@ -525,7 +528,7 @@
       // - In retirement, the withdrawal above already includes the debt payment
       //   (main projection), so any remaining shortfall (e.g. solver target
       //   withdrawals, which exclude debt) is taken from portfolio, then EPF
-      //   only when unlocked (age >= 60).
+      //   only when unlocked (age >= 55).
       let debtPaidFromWithdrawal = 0;
       let debtShortfallFromPortfolio = 0;
       let debtShortfallFromEPF = 0;
@@ -595,7 +598,7 @@
         accessiblePoolStart,
         spendingNeed: spendingNeedAnnual,
         // Based on the amount actually funded this year (portfolioWithdraw +
-        // epfWithdraw; EPF portion is 0 before 60), not the intended withdrawal.
+        // epfWithdraw; EPF portion is 0 before 55), not the intended withdrawal.
         availableAfterDebt: (portfolioWithdraw + epfWithdraw) > 0 ? Math.max(0, (portfolioWithdraw + epfWithdraw) - debtPayment) : 0
       });
 
@@ -684,9 +687,9 @@
 
     // "Today" means the starting balances you entered, before any projection year runs.
     const netNow = state.currentPortfolio + state.currentEPF - state.currentDebt;
-    const accessibleNow = (state.currentPortfolio - state.currentDebt) + (state.currentAge >= 60 ? state.currentEPF : 0);
+    const accessibleNow = (state.currentPortfolio - state.currentDebt) + (state.currentAge >= EPF_UNLOCK_AGE ? state.currentEPF : 0);
     ui.sumNetWorthNow.textContent = fmtRM(netNow);
-    ui.sumAccessibleNow.textContent = `Accessible now: ${fmtRM(accessibleNow)}${state.currentAge < 60 ? ' (EPF locked until 60)' : ''}`;
+    ui.sumAccessibleNow.textContent = `Accessible now: ${fmtRM(accessibleNow)}${state.currentAge < EPF_UNLOCK_AGE ? ` (EPF locked until ${EPF_UNLOCK_AGE})` : ''}`;
 
     const netRetire = displayValue(retireRow.netWorth, retireIndex, state);
     const accessibleRetire = displayValue(retireRow.accessibleEnd, retireIndex, state);
@@ -695,13 +698,13 @@
 
     // Monthly spending (after debt) at key points
     const firstSpendRow = rows.find(r => r.withdrawal > 0) || rows.find(r => r.age >= state.retireAge) || lastRow;
-    const age60Row = rows.find(r => r.age === 60) || rows.find(r => r.age >= 60) || null;
+    const unlockRow = rows.find(r => r.age === EPF_UNLOCK_AGE) || rows.find(r => r.age >= EPF_UNLOCK_AGE) || null;
     const endSpendRow = rows[rows.length - 1];
 
     function spendAfterDebt(row) {
       if (!row) return null;
       // Available after debt is based on the accessible pool for that age:
-      // portfolio only before 60, portfolio + EPF from 60 onward (via withdrawal).
+      // portfolio only before 55, portfolio + EPF from 55 onward (via withdrawal).
       // Use the amount actually funded this year, so depleted years don't overstate.
       const funded = (row.portfolioWithdraw || 0) + (row.epfWithdraw || 0);
       const rawAnnual = funded > 0 ? Math.max(0, funded - row.debtPayment) : 0;
@@ -710,7 +713,7 @@
     }
 
     const sFirst = spendAfterDebt(firstSpendRow);
-    const s60 = spendAfterDebt(age60Row);
+    const sUnlock = spendAfterDebt(unlockRow);
     const sEnd = spendAfterDebt(endSpendRow);
 
     // Main value: show first retirement/start spending
@@ -718,16 +721,16 @@
 
     const parts = [];
     if (sFirst) parts.push(`At ${firstSpendRow.age} (${firstSpendRow.year}): ${fmtRM(sFirst.monthly)}/mo`);
-    if (s60 && ((age60Row.portfolioWithdraw || 0) + (age60Row.epfWithdraw || 0)) > 0 && (!sFirst || age60Row.age !== firstSpendRow.age)) parts.push(`At 60 (${age60Row.year}): ${fmtRM(s60.monthly)}/mo`);
-    if (sEnd && (!s60 || endSpendRow.age !== age60Row.age) && (!sFirst || endSpendRow.age !== firstSpendRow.age)) parts.push(`At ${endSpendRow.age} (${endSpendRow.year}): ${fmtRM(sEnd.monthly)}/mo`);
+    if (sUnlock && ((unlockRow.portfolioWithdraw || 0) + (unlockRow.epfWithdraw || 0)) > 0 && (!sFirst || unlockRow.age !== firstSpendRow.age)) parts.push(`At 55 (${unlockRow.year}): ${fmtRM(sUnlock.monthly)}/mo`);
+    if (sEnd && (!sUnlock || endSpendRow.age !== unlockRow.age) && (!sFirst || endSpendRow.age !== firstSpendRow.age)) parts.push(`At ${endSpendRow.age} (${endSpendRow.year}): ${fmtRM(sEnd.monthly)}/mo`);
 
     // Commentary
     let comment = '';
-    if (sFirst && s60 && ((age60Row.portfolioWithdraw || 0) + (age60Row.epfWithdraw || 0)) > 0 && age60Row.age > firstSpendRow.age) {
-      const diff = s60.monthly - sFirst.monthly;
-      if (Math.abs(diff) < 100) comment = 'Spending stays fairly steady around age 60.';
-      else if (diff > 0) comment = 'Spending rises at 60 when EPF becomes available.';
-      else comment = 'Spending drops by age 60; check debt/withdrawal pressure.';
+    if (sFirst && sUnlock && ((unlockRow.portfolioWithdraw || 0) + (unlockRow.epfWithdraw || 0)) > 0 && unlockRow.age > firstSpendRow.age) {
+      const diff = sUnlock.monthly - sFirst.monthly;
+      if (Math.abs(diff) < 100) comment = 'Spending stays fairly steady around age 55.';
+      else if (diff > 0) comment = 'Spending rises at 55 when EPF becomes available.';
+      else comment = 'Spending drops by age 55; check debt/withdrawal pressure.';
     } else if (sFirst && sEnd) {
       const diff = sEnd.monthly - sFirst.monthly;
       if (Math.abs(diff) < 100) comment = 'Spending is relatively stable over the plan.';
@@ -742,14 +745,14 @@
     ui.sumDailySpend.innerHTML = noteLines.join('<br>');
 
     // Principal spread rule
-    // "Principal = portfolio - debt. Spend per year until 60. At 60 onward include EPF."
+    // "Principal = portfolio - debt. Spend per year until EPF unlock age. From unlock age onward include EPF."
     const nowAge = state.currentAge;
-    const principalNow = (state.currentPortfolio - state.currentDebt) + (nowAge >= 60 ? state.currentEPF : 0);
+    const principalNow = (state.currentPortfolio - state.currentDebt) + (nowAge >= EPF_UNLOCK_AGE ? state.currentEPF : 0);
     let denomYears;
     let denomLabel;
-    if (nowAge < 60) {
-      denomYears = Math.max(1, 60 - nowAge);
-      denomLabel = `until age 60 (${denomYears} yrs)`;
+    if (nowAge < EPF_UNLOCK_AGE) {
+      denomYears = Math.max(1, EPF_UNLOCK_AGE - nowAge);
+      denomLabel = `until age ${EPF_UNLOCK_AGE} (${denomYears} yrs)`;
     } else {
       denomYears = Math.max(1, state.planUntilAge - nowAge);
       denomLabel = `until age ${state.planUntilAge} (${denomYears} yrs)`;
@@ -855,12 +858,12 @@
     rows.forEach((r) => {
       const tr = document.createElement('tr');
       if (r.age === state.retireAge) tr.classList.add('row-retire');
-      if (r.age === 60 && state.currentAge < 60) tr.classList.add('row-epf');
+      if (r.age === EPF_UNLOCK_AGE && state.currentAge < EPF_UNLOCK_AGE) tr.classList.add('row-epf');
       if (r.isRetired && r.accessibleEnd <= 0 && r.withdrawal > 0) tr.classList.add('row-depleted');
 
       const d = (v) => displayValue(v, r.index, state);
       const phaseClass = r.isStartYear ? 'start' : (r.isWorking ? 'working' : (r.epfUnlocked ? 'epf' : 'retired'));
-      const phaseLabel = r.isStartYear ? 'S' : (r.isWorking ? 'W' : (r.epfUnlocked ? 'R60+' : 'R'));
+      const phaseLabel = r.isStartYear ? 'S' : (r.isWorking ? 'W' : (r.epfUnlocked ? 'R55+' : 'R'));
 
       const combinedEnd = r.endPortfolio + r.endEPF;
       const combinedReturn = r.portfolioGrowth + r.epfGrowth;
@@ -872,8 +875,8 @@
 
       const phaseTip = tipAttrs(
         `Phase (age ${r.age})`,
-        r.isStartYear ? 'Starting snapshot: no contributions, growth, debt payment, or withdrawal applied this row.' : (r.isWorking ? 'Working year: contributions are added and growth is applied.' : (r.epfUnlocked ? 'Retired year and EPF is unlocked (age 60+).' : 'Retired year: EPF is still locked until age 60.')),
-        r.isStartYear ? `Starting point at age ${r.age} (${r.year})\nNo growth/contribution/withdrawal/debt payment applied.` : `Age ${r.age} ${r.isWorking ? '<' : '>='} retirement age ${state.retireAge}\nEPF unlocked: ${r.epfUnlocked ? 'yes (age >= 60)' : 'no (age < 60)'}`
+        r.isStartYear ? 'Starting snapshot: no contributions, growth, debt payment, or withdrawal applied this row.' : (r.isWorking ? 'Working year: contributions are added and growth is applied.' : (r.epfUnlocked ? 'Retired year and EPF is unlocked (age 55+).' : 'Retired year: EPF is still locked until age 55.')),
+        r.isStartYear ? `Starting point at age ${r.age} (${r.year})\nNo growth/contribution/withdrawal/debt payment applied.` : `Age ${r.age} ${r.isWorking ? '<' : '>='} retirement age ${state.retireAge}\nEPF unlocked: ${r.epfUnlocked ? 'yes (age >= 55)' : 'no (age < 55)'}`
       );
       const yearTip = tipAttrs('Year', `Projection year for age ${r.age}.`, `Year = ${state.currentYear} + (${r.age} − ${state.currentAge}) = ${r.year}`);
       const ageTip = tipAttrs('Age', `Your age in this row.`, `Age = ${state.currentAge} + ${r.index} = ${r.age}`);
@@ -895,7 +898,7 @@
       );
       const epfEndTip = tipAttrs(
         'EPF (end)',
-        r.epfUnlocked ? 'End EPF after contribution, growth, withdrawal, and any debt-payment shortfall (if unlocked).' : 'End EPF after contribution and growth. EPF is locked (no withdrawal) before age 60.',
+        r.epfUnlocked ? 'End EPF after contribution, growth, withdrawal, and any debt-payment shortfall (if unlocked).' : 'End EPF after contribution and growth. EPF is locked (no withdrawal) before age 55.',
         `${rm(r.startEPF)} + ${rm(r.addEPF)} + ${rm(r.epfGrowth)} − ${rm(r.epfWithdraw)} (withdrawal)${r.epfUnlocked ? ` − ${rm(r.debtShortfallFromEPF)} (debt shortfall)` : ''} = ${rm(r.endEPF)}${realNote(r.index)}`
       );
       const portContribTip = tipAttrs(
@@ -965,14 +968,14 @@
       }
       const withdrawalTip = tipAttrs(
         'Withdrawal',
-        r.withdrawal > 0 ? 'Withdrawal taken from portfolio (and EPF after 60) to cover spending + required debt.' : 'No withdrawal this year (timing/rule resulted in RM 0).',
+        r.withdrawal > 0 ? 'Withdrawal taken from portfolio (and EPF after unlock age) to cover spending + required debt.' : 'No withdrawal this year (timing/rule resulted in RM 0).',
         `Accessible pool (start) = ${r.epfUnlocked ? `${rm(r.startPortfolio)} + ${rm(r.startEPF)} − ${rm(r.startDebt)}` : `${rm(r.startPortfolio)} − ${rm(r.startDebt)}`} = ${rm(r.accessiblePoolStart)}\nSpending need = max(min RM 4,000/mo, target RM ${fmtNum(minMonthlySpend)}/mo, ${ (state.withdrawalRate*100).toFixed(2) }% of pool) = ${rm(Math.max(minAnnualSpend, pctWithdrawal))}${capNote}\nDebt payment included = ${rm(r.debtPayment)}\nTotal withdrawal = ${rm(spendingNeed)} + ${rm(r.debtPayment)} = ${rm(r.withdrawal)}\n% of portfolio${r.epfUnlocked ? '+EPF' : ''} base (${rm(withdrawalBase)}) = ${withdrawalPct.toFixed(2)}%\nApplied: portfolio ${rm(r.portfolioWithdraw)}${r.epfUnlocked ? `, EPF ${rm(r.epfWithdraw)}` : ', EPF locked'}${r.unmetWithdrawal > 0 ? `\nUnmet: ${rm(r.unmetWithdrawal)}` : ''}${realNote(r.index)}`
       );
       const availableAfterDebtTip = tipAttrs(
         'Available after debt',
         fundedWithdrawal > 0
-          ? `Funded withdrawal minus debt payments for this year (what is left to spend after servicing debt). Withdrawal is based on ${r.epfUnlocked ? 'portfolio + EPF (age 60+)' : 'portfolio only (EPF locked until 60)'}${r.unmetWithdrawal > 0 ? ', and is capped at the amount actually funded this year' : ''}.`
-          : 'No funded withdrawal this year, so nothing is available after debt. (Before retirement, available/month in the chart is based on the accessible pool: portfolio only until 60, then portfolio + EPF.)',
+          ? `Funded withdrawal minus debt payments for this year (what is left to spend after servicing debt). Withdrawal is based on ${r.epfUnlocked ? 'portfolio + EPF (age 55+)' : 'portfolio only (EPF locked until 55)'}${r.unmetWithdrawal > 0 ? ', and is capped at the amount actually funded this year' : ''}.`
+          : 'No funded withdrawal this year, so nothing is available after debt. (Before retirement, available/month in the chart is based on the accessible pool: portfolio only until 55, then portfolio + EPF.)',
         fundedWithdrawal > 0
           ? `Accessible pool (start) = ${rm(r.accessiblePoolStart)} (${r.epfUnlocked ? 'portfolio + EPF − debt' : 'portfolio − debt; EPF locked'})\nFunded withdrawal = ${rm(fundedWithdrawal)} (intended ${rm(r.withdrawal)}${r.unmetWithdrawal > 0 ? `, unmet ${rm(r.unmetWithdrawal)}` : ''})\n${rm(fundedWithdrawal)} − ${rm(r.debtPayment)} = ${rm(availableAfterDebt)}\nPer month: ${rm(availableAfterDebt / 12)}${realNote(r.index)}`
           : `No funded withdrawal this year${realNote(r.index)}`
@@ -995,15 +998,15 @@
       const accessibleEndTip = tipAttrs(
         'Accessible (end)',
         r.epfUnlocked
-          ? 'Spendable pool at end of year from age 60: portfolio + EPF − debt.'
-          : 'Spendable pool at end of year before 60: portfolio − debt only. EPF is locked and not counted here.',
+          ? 'Spendable pool at end of year from age 55: portfolio + EPF − debt.'
+          : 'Spendable pool at end of year before 55: portfolio − debt only. EPF is locked and not counted here.',
         `${rm(r.endPortfolio)} − ${rm(r.endDebt)}${r.epfUnlocked ? ` + ${rm(r.endEPF)}` : ` (EPF ${rm(r.endEPF)} locked, excluded)`} = ${rm(r.accessibleEnd)}${realNote(r.index)}`
       );
       const availableMonthTip = tipAttrs(
         'Available/month',
         fundedWithdrawal > 0
-          ? `Monthly amount left after debt payments, based on ${r.epfUnlocked ? 'portfolio + EPF (age 60+)' : 'portfolio only (EPF locked until 60)'}.`
-          : 'No funded withdrawal this year. (Chart hover shows a pool-based available/month at any age: portfolio only until 60, then portfolio + EPF.)',
+          ? `Monthly amount left after debt payments, based on ${r.epfUnlocked ? 'portfolio + EPF (age 55+)' : 'portfolio only (EPF locked until 55)'}.`
+          : 'No funded withdrawal this year. (Chart hover shows a pool-based available/month at any age: portfolio only until 55, then portfolio + EPF.)',
         fundedWithdrawal > 0
           ? `Available after debt = ${rm(availableAfterDebt)}\nAvailable/month = ${rm(availableAfterDebt)} / 12 = ${rm(availableAfterDebt / 12)}${realNote(r.index)}`
           : `No funded withdrawal this year${realNote(r.index)}`
@@ -1156,10 +1159,10 @@
     }
 
     // EPF unlock marker
-    if (60 >= xMin && 60 <= xMax && state.currentAge < 60) {
-      const xe = x(60);
+    if (EPF_UNLOCK_AGE >= xMin && EPF_UNLOCK_AGE <= xMax && state.currentAge < EPF_UNLOCK_AGE) {
+      const xe = x(EPF_UNLOCK_AGE);
       out += `<line x1="${xe.toFixed(1)}" y1="${margin.top}" x2="${xe.toFixed(1)}" y2="${(margin.top + ih).toFixed(1)}" stroke="#ead9a8" stroke-width="1" stroke-dasharray="4 4"/>`;
-      out += `<text x="${(xe + 6).toFixed(1)}" y="${(margin.top + 24).toFixed(1)}" font-size="10" fill="#a68a3a" font-family="DM Sans, sans-serif">EPF 60</text>`;
+      out += `<text x="${(xe + 6).toFixed(1)}" y="${(margin.top + 24).toFixed(1)}" font-size="10" fill="#a68a3a" font-family="DM Sans, sans-serif">EPF ${EPF_UNLOCK_AGE}</text>`;
     }
 
     // Series lines
@@ -1221,15 +1224,15 @@
     retireAge: { title: 'Retirement age', text: 'Age when you stop working. Contributions stop at this age.', formula: 'Years to retirement = Retirement age − Current age' },
     retireYear: { title: 'Stop working year', text: 'Synced with retirement age.', formula: 'Retirement year = Current year + (Retirement age − Current age)' },
     planUntilAge: { title: 'Plan until age', text: 'How far the projection runs (life-expectancy planning horizon).', formula: 'Projection end = Plan until age' },
-    currentPortfolio: { title: 'Current portfolio', text: 'Cash + investments you can spend from (your accessible portfolio). EPF is separate.', formula: 'Before 60: Accessible pool = Portfolio − Debt\nFrom 60: Accessible pool = Portfolio + EPF − Debt' },
-    currentEPF: { title: 'Current EPF', text: 'EPF balance is tracked separately. It is locked until age 60, then combined into the accessible pool.', formula: 'Before 60: locked (shown only)\nFrom 60: added to combined pool for withdrawal/spending' },
+    currentPortfolio: { title: 'Current portfolio', text: 'Cash + investments you can spend from (your accessible portfolio). EPF is separate.', formula: 'Before 55: Accessible pool = Portfolio − Debt\nFrom 55: Accessible pool = Portfolio + EPF − Debt' },
+    currentEPF: { title: 'Current EPF', text: 'EPF balance is tracked separately. It is locked until age 55, then combined into the accessible pool.', formula: 'Before 55: locked (shown only)\nFrom 55: added to combined pool for withdrawal/spending' },
     annualPortfolioAdd: { title: 'Annual addition to portfolio', text: 'Amount added to your portfolio each year while working.', formula: 'Added only when Age < Retirement age' },
     annualEPFAdd: { title: 'Annual addition to EPF', text: 'EPF contribution added each year while working.', formula: 'Added only when Age < Retirement age' },
     portfolioGrowthRate: { title: 'Portfolio growth rate', text: 'Annual return applied to the portfolio.', formula: 'Portfolio growth = (Start portfolio + Annual addition) × Growth rate' },
     epfGrowthRate: { title: 'EPF growth rate', text: 'Annual dividend/return applied to EPF.', formula: 'EPF growth = (Start EPF + EPF contribution) × EPF rate' },
     contributionStart: { title: 'Contributions start at', text: 'Choose when annual portfolio/EPF contributions begin. "Current age + 1" skips contributions in the first projection row.', formula: 'Current age (year 0): contributions apply from the first row\nCurrent age + 1 (year 1): first row contributions = 0, contributions apply from next row onward' },
     growthStart: { title: 'Growth starts at', text: 'Choose when portfolio/EPF growth begins. "Current age + 1" skips growth in the first projection row.', formula: 'Current age (year 0): growth applies from the first row\nCurrent age + 1 (year 1): first row growth = 0, growth applies from next row onward' },
-    withdrawalRate: { title: 'Annual withdrawal rate', text: 'Percentage taken from the start-of-year accessible pool.', formula: 'Before 60: Withdrawal = (Portfolio − Debt) × Rate\nFrom 60: Withdrawal = (Portfolio + EPF − Debt) × Rate' },
+    withdrawalRate: { title: 'Annual withdrawal rate', text: 'Percentage taken from the start-of-year accessible pool.', formula: 'Before 55: Withdrawal = (Portfolio − Debt) × Rate\nFrom 55: Withdrawal = (Portfolio + EPF − Debt) × Rate' },
     withdrawalTiming: { title: 'Withdrawal timing', text: 'Choose whether withdrawals happen every year or only after retirement.', formula: 'After retirement only: applies when Age >= Retirement age' },
     targetSpendingMonthly: { title: 'Target spending', text: 'Used to estimate how much longer you need to work. If inflation is on, this is treated as today’s RM and increases with inflation over time.', formula: 'Target annual = Target monthly × 12\nInflation-adjusted target (nominal) = Target annual × (1 + inflation)^years' },
     inflationRate: { title: 'Inflation rate', text: 'Used to convert between nominal values and today’s RM.', formula: "Today’s RM = Nominal / (1 + Inflation rate)^Years from now" },
@@ -1243,27 +1246,27 @@
     debt_monthlyInstalment: { title: 'Monthly instalment', text: 'Fixed monthly payment amount.', formula: 'Annual payment = Monthly instalment × 12' },
     debt_interestRate: { title: 'Debt interest rate', text: 'Annual interest rate for amortized debt mode.', formula: 'Annual payment is recalculated from remaining balance, rate, and remaining years' },
 
-    sum_monthlySpend: { title: 'Monthly spending (after debt)', text: 'How much you can spend per month after debt payments, at key points (start of withdrawals and age 60 onward). Available/month is based on portfolio only before 60 (EPF locked), and on portfolio + EPF from 60 onward. The amount can change because the portfolio, debt, and accessible pool change over time.', formula: 'Before 60: Accessible pool = Portfolio − Debt\nFrom 60: Accessible pool = Portfolio + EPF − Debt\nTotal withdrawal = spending need + required debt payment\nAfter-debt spending = Total withdrawal − Debt payment\nMonthly = After-debt spending / 12' },
+    sum_monthlySpend: { title: 'Monthly spending (after debt)', text: 'How much you can spend per month after debt payments, at key points (start of withdrawals and age 55 onward). Available/month is based on portfolio only before 55 (EPF locked), and on portfolio + EPF from 55 onward. The amount can change because the portfolio, debt, and accessible pool change over time.', formula: 'Before 55: Accessible pool = Portfolio − Debt\nFrom 55: Accessible pool = Portfolio + EPF − Debt\nTotal withdrawal = spending need + required debt payment\nAfter-debt spending = Total withdrawal − Debt payment\nMonthly = After-debt spending / 12' },
 
     // Table columns
     col_year: { title: 'Year', text: 'Calendar year for this row.', formula: 'Year = Current year + (Age − Current age)' },
     col_age: { title: 'Age', text: 'Your age in this projection year.', formula: 'Age = Current age + row index' },
-    col_phase: { title: 'Phase', text: 'Whether you are working, retired, or retired with EPF unlocked.', formula: 'Working when Age < Retirement age\nRetired when Age >= Retirement age\nEPF unlocked at Age >= 60' },
+    col_phase: { title: 'Phase', text: 'Whether you are working, retired, or retired with EPF unlocked.', formula: 'Working when Age < Retirement age\nRetired when Age >= Retirement age\nEPF unlocked at Age >= 55' },
     col_epf_contrib: { title: 'EPF contribution', text: 'Amount added to EPF this year (while working only).', formula: 'If working: Annual EPF addition\nIf retired: 0' },
     col_epf_growth: { title: 'EPF growth', text: 'Return earned on EPF this year.', formula: 'EPF growth = (Start EPF + EPF contribution) × EPF growth rate' },
-    col_epf_end: { title: 'EPF (end)', text: 'EPF balance at end of year after contribution, growth, and any withdrawal (after age 60).', formula: 'End EPF = Start EPF + Contribution + Growth − EPF withdrawal (only when unlocked)' },
+    col_epf_end: { title: 'EPF (end)', text: 'EPF balance at end of year after contribution, growth, and any withdrawal (after age 55).', formula: 'End EPF = Start EPF + Contribution + Growth − EPF withdrawal (only when unlocked)' },
     col_portfolio_contrib: { title: 'Portfolio contribution', text: 'Amount added to your portfolio this year (while working only).', formula: 'If working: Annual portfolio addition\nIf retired: 0' },
     col_portfolio_growth: { title: 'Portfolio growth', text: 'Return earned on the portfolio this year.', formula: 'Portfolio growth = (Start portfolio + Portfolio contribution) × Portfolio growth rate' },
     col_portfolio_end: { title: 'Portfolio (end)', text: 'Portfolio balance at end of year after contribution, growth, and withdrawal.', formula: 'End portfolio = Start portfolio + Contribution + Growth − Portfolio withdrawal' },
-    group_balances: { title: 'Balances (end of year)', text: 'What you own and owe at the end of each year: portfolio, EPF, combined total, debt, accessible (spendable) pool, and net worth.', formula: 'Accessible (end) = Portfolio − Debt before 60\nAccessible (end) = Portfolio + EPF − Debt from 60\nNet worth = Portfolio + EPF − Debt (always includes EPF)' },
+    group_balances: { title: 'Balances (end of year)', text: 'What you own and owe at the end of each year: portfolio, EPF, combined total, debt, accessible (spendable) pool, and net worth.', formula: 'Accessible (end) = Portfolio − Debt before 55\nAccessible (end) = Portfolio + EPF − Debt from 55\nNet worth = Portfolio + EPF − Debt (always includes EPF)' },
     group_flows: { title: "This year's flows", text: 'Money added and earned during the year: contributions first, then growth, then the combined return.', formula: 'Combined return = Portfolio growth + EPF growth' },
     group_spending: { title: 'Spending & outcome', text: 'What is withdrawn, what remains available to spend (per year, per month, per day), and the net change after withdrawal.', formula: 'Available/month = Available after debt / 12\nNet change = Combined return − Withdrawal' },
-    col_combined_end: { title: 'Combined P+EPF (end)', text: 'Total of portfolio and EPF at end of year.', formula: 'Combined = Portfolio (end) + EPF (end)\nNote: EPF is still treated as locked until age 60 for withdrawal rules.' },
-    col_accessible_end: { title: 'Accessible (end)', text: 'The pool you could actually draw on at year-end. Before 60 EPF is locked and excluded; from 60 EPF is included. Compare with Net worth to see how much is locked in EPF.', formula: 'Before 60: Portfolio (end) − Debt (end)\nFrom 60: Portfolio (end) + EPF (end) − Debt (end)' },
-    col_available_month: { title: 'Available/month', text: 'Monthly amount available after debt payments in years with a withdrawal. Based on portfolio only before 60 (EPF locked), and on portfolio + EPF from 60 onward. (Chart hover shows this pool-based amount at any age.)', formula: 'Available/month = Available after debt / 12' },
+    col_combined_end: { title: 'Combined P+EPF (end)', text: 'Total of portfolio and EPF at end of year.', formula: 'Combined = Portfolio (end) + EPF (end)\nNote: EPF is still treated as locked until age 55 for withdrawal rules.' },
+    col_accessible_end: { title: 'Accessible (end)', text: 'The pool you could actually draw on at year-end. Before 55 EPF is locked and excluded; from 55 EPF is included. Compare with Net worth to see how much is locked in EPF.', formula: 'Before 55: Portfolio (end) − Debt (end)\nFrom 55: Portfolio (end) + EPF (end) − Debt (end)' },
+    col_available_month: { title: 'Available/month', text: 'Monthly amount available after debt payments in years with a withdrawal. Based on portfolio only before 55 (EPF locked), and on portfolio + EPF from 55 onward. (Chart hover shows this pool-based amount at any age.)', formula: 'Available/month = Available after debt / 12' },
     col_combined_return: { title: 'Combined return', text: 'Total growth from portfolio and EPF this year.', formula: 'Combined return = Portfolio growth + EPF growth' },
-    col_withdrawal: { title: 'Withdrawal', text: 'Amount withdrawn this year based on the withdrawal rule.', formula: 'Before 60: (Start portfolio − Start debt) × Withdrawal rate\nFrom 60: (Start portfolio + Start EPF − Start debt) × Withdrawal rate\nApplied only when timing condition is met (after retirement / every year)' },
-    col_available_after_debt: { title: 'Available after debt', text: 'How much of the funded withdrawal remains after debt payments for the year. Withdrawal is based on portfolio only before 60 (EPF locked), and on portfolio + EPF from 60 onward. While working, debt payments are covered by income and are not deducted here. Shown only in years with a funded withdrawal.', formula: 'Before 60: Accessible pool = Portfolio − Debt\nFrom 60: Accessible pool = Portfolio + EPF − Debt\nAvailable after debt = Funded withdrawal − Debt payment\nAvailable/month = Available after debt / 12' },
+    col_withdrawal: { title: 'Withdrawal', text: 'Amount withdrawn this year based on the withdrawal rule.', formula: 'Before 55: (Start portfolio − Start debt) × Withdrawal rate\nFrom 55: (Start portfolio + Start EPF − Start debt) × Withdrawal rate\nApplied only when timing condition is met (after retirement / every year)' },
+    col_available_after_debt: { title: 'Available after debt', text: 'How much of the funded withdrawal remains after debt payments for the year. Withdrawal is based on portfolio only before 55 (EPF locked), and on portfolio + EPF from 55 onward. While working, debt payments are covered by income and are not deducted here. Shown only in years with a funded withdrawal.', formula: 'Before 55: Accessible pool = Portfolio − Debt\nFrom 55: Accessible pool = Portfolio + EPF − Debt\nAvailable after debt = Funded withdrawal − Debt payment\nAvailable/month = Available after debt / 12' },
     col_net_change: { title: 'Net change', text: 'How much the combined balance changed after returns and withdrawal.', formula: 'Net change = Combined return − Withdrawal' },
     col_debt_end: { title: 'Debt (end)', text: 'Total remaining debt across all debts at end of year.', formula: "For each debt: End debt = Start debt + Interest − Payment\nDebt (end) = sum of all debts' end balances" },
     col_net_worth: { title: 'Net worth', text: 'Total assets minus debt at end of year.', formula: 'Net worth = Portfolio (end) + EPF (end) − Debt (end)' },
@@ -1457,7 +1460,7 @@
         debt: d(nearest.endDebt)
       };
       // Available/month is based on the accessible pool at this age:
-      // portfolio only before 60 (EPF locked), portfolio + EPF from 60 onward.
+      // portfolio only before 55 (EPF locked), portfolio + EPF from 55 onward.
       // spendingNeed already applies that pool (and the withdrawal cap) in simulate().
       // In years with an intended withdrawal, show the funded amount after debt
       // instead, so depleted years don't overstate what is actually available.
@@ -1484,7 +1487,7 @@
           <span class="cht-label"><span class="cht-dot" style="background:#7a8f6a"></span>Available / month (${escapeHtml(availableSource)})</span>
           <span class="cht-val">${escapeHtml(fmtRM(availableAfterDebtMonthly))}</span>
         </div>
-        ${nearest.withdrawal === 0 ? `<div class="cht-note">No withdrawal at this age — available based on accessible pool (${escapeHtml(availableSource)}${nearest.epfUnlocked ? '' : ', EPF locked until 60'}).</div>` : ''}
+        ${nearest.withdrawal === 0 ? `<div class="cht-note">No withdrawal at this age — available based on accessible pool (${escapeHtml(availableSource)}${nearest.epfUnlocked ? '' : ', EPF locked until 55'}).</div>` : ''}
       `;
       tip.classList.add('show');
       tip.setAttribute('aria-hidden', 'false');
