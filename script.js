@@ -39,7 +39,7 @@
     inflationEnabled: false,
     inflationRate: 3,
     capEnabled: false,
-    capTrigger: 'age',
+    capTrigger: 'either',
     capStartAge: 60,
     capMonthlyAmount: 7000,
     capAmountMode: 'nominal',
