@@ -22,7 +22,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%231f7a6a'/%3E%3Cpath d='M4 17l4.5-4.5L12 16l6-7' stroke='white' stroke-width='1.8' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css">
+  <!-- Bump the ?v= numbers whenever style.css / script.js change, so browsers never pair a new page with stale cached assets. -->
+  <link rel="stylesheet" href="style.css?v=1">
 </head>
 <body>
   <div class="page-bg" aria-hidden="true">
@@ -369,6 +370,6 @@
   </div>
 
   <div id="calcTooltip" class="calc-tooltip" role="status" aria-hidden="true"></div>
-  <script src="script.js"></script>
+  <script src="script.js?v=1"></script>
 </body>
 </html>
