@@ -94,6 +94,7 @@
     capFields: $('capFields'),
     capStartAgeField: $('capStartAgeField'),
     resetBtn: $('resetBtn'),
+    themeToggle: $('themeToggle'),
     toggleTableBtn: $('toggleTableBtn'),
     toggleEpfGroupBtn: $('toggleEpfGroupBtn'),
     togglePortfolioGroupBtn: $('togglePortfolioGroupBtn'),
@@ -741,7 +742,7 @@
     const noteLines = [];
     if (sFirst) noteLines.push(`${fmtRM(sFirst.daily)}/day after debt (${displayLabel(state)})`);
     if (parts.length > 1) noteLines.push(parts.join('<br>'));
-    if (comment) noteLines.push(`<span style="color:#5f6f72">${escapeHtml(comment)}</span>`);
+    if (comment) noteLines.push(`<span class="note-muted">${escapeHtml(comment)}</span>`);
     ui.sumDailySpend.innerHTML = noteLines.join('<br>');
 
     // Principal spread rule
@@ -1021,9 +1022,9 @@
       const prev = rows[r.index - 1];
       function trendArrow(curr, prevVal) {
         if (!prev) return '';
-        if (curr > prevVal + 0.5) return ' <span style="color:#1f8f5f;font-size:11px" title="Up from previous year">▲</span>';
-        if (curr < prevVal - 0.5) return ' <span style="color:#d45a5a;font-size:11px" title="Down from previous year">▼</span>';
-        return ' <span style="color:#9aa5a3;font-size:11px" title="No change">●</span>';
+        if (curr > prevVal + 0.5) return ' <span class="trend-up" title="Up from previous year">▲</span>';
+        if (curr < prevVal - 0.5) return ' <span class="trend-down" title="Down from previous year">▼</span>';
+        return ' <span class="trend-flat" title="No change">●</span>';
       }
       const portfolioTrend = trendArrow(r.endPortfolio, prev ? prev.endPortfolio : 0);
       const combinedTrend = trendArrow(combinedEnd, prev ? (prev.endPortfolio + prev.endEPF) : 0);
@@ -1034,8 +1035,8 @@
         <td class="sticky-col sticky-col-2"${yearTip}>${r.year}</td>
         <td class="sticky-col sticky-col-3"${ageTip}>${r.age}</td>
         <td class="num col-portfolio-end"${portEndTip}>${fmtNum(Math.round(d(r.endPortfolio)))}${portfolioTrend}</td>
-        <td class="num col-epf-end"${epfEndTip}>${fmtNum(Math.round(d(r.endEPF)))}${r.epfUnlocked ? '' : ' <span style="color:#a0a8a6;font-size:10px">(locked)</span>'}</td>
-        <td class="num"${combinedEndTip}><strong>${fmtNum(Math.round(d(combinedEnd)))}</strong>${combinedTrend}${r.epfUnlocked ? '' : ' <span style="color:#a0a8a6;font-size:10px">(EPF locked)</span>'}</td>
+        <td class="num col-epf-end"${epfEndTip}>${fmtNum(Math.round(d(r.endEPF)))}${r.epfUnlocked ? '' : ' <span class="cell-note">(locked)</span>'}</td>
+        <td class="num"${combinedEndTip}><strong>${fmtNum(Math.round(d(combinedEnd)))}</strong>${combinedTrend}${r.epfUnlocked ? '' : ' <span class="cell-note">(EPF locked)</span>'}</td>
         <td class="num ${r.endDebt > 0 ? 'neg' : ''}"${debtEndTip}>${fmtNum(Math.round(d(r.endDebt)))}</td>
         <td class="num"${accessibleEndTip}><strong>${fmtNum(Math.round(d(r.accessibleEnd)))}</strong>${accessibleTrend}</td>
         <td class="num"${netWorthTip}>${fmtNum(Math.round(d(r.netWorth)))}</td>
@@ -1044,7 +1045,7 @@
         <td class="num col-portfolio-detail col-flows-cell"${portGrowthTip}>${fmtNum(Math.round(d(r.portfolioGrowth)))}</td>
         <td class="num col-epf-detail col-flows-cell"${epfGrowthTip}>${fmtNum(Math.round(d(r.epfGrowth)))}</td>
         <td class="num col-flows-cell"${combinedReturnTip}>${fmtNum(Math.round(d(combinedReturn)))}</td>
-        <td class="num group-start"${withdrawalTip}>${r.withdrawal > 0 ? `${fmtNum(Math.round(d(r.withdrawal)))} <span style="color:#7a8789;font-size:10px">(${withdrawalPct.toFixed(1)}%)</span>` : '—'}</td>
+        <td class="num group-start"${withdrawalTip}>${r.withdrawal > 0 ? `${fmtNum(Math.round(d(r.withdrawal)))} <span class="cell-note-muted">(${withdrawalPct.toFixed(1)}%)</span>` : '—'}</td>
         <td class="num ${availableAfterDebtClass}"${availableAfterDebtTip}>${fundedWithdrawal > 0 ? fmtNum(Math.round(d(availableAfterDebt))) : '—'}</td>
         <td class="num ${availableAfterDebtClass}"${availableMonthTip}>${fundedWithdrawal > 0 ? fmtNum(Math.round(d(availableAfterDebt) / 12)) : '—'}</td>
         <td class="num"${spendDayTip}>${fundedWithdrawal > 0 ? fmtNum(Math.round(dailySpend)) : '—'}</td>
@@ -1077,12 +1078,13 @@
     }
     ui.chartEmpty.classList.add('hidden');
 
-    // Build series
+    // Build series (colours come from the active theme's CSS tokens)
+    const colors = chartColors();
     const seriesDefs = [
-      { key: 'netWorth', color: '#1f7a6a', width: 2.5, dash: '', get: (r) => displayValue(r.netWorth, r.index, state) },
-      { key: 'portfolio', color: '#4a84c4', width: 1.8, dash: '', get: (r) => displayValue(r.endPortfolio, r.index, state) },
-      { key: 'epf', color: '#d39a2a', width: 1.8, dash: '', get: (r) => displayValue(r.endEPF, r.index, state) },
-      { key: 'debt', color: '#d06a6a', width: 1.6, dash: '5 4', get: (r) => displayValue(r.endDebt, r.index, state) }
+      { key: 'netWorth', color: colors.netWorth, width: 2.5, dash: '', get: (r) => displayValue(r.netWorth, r.index, state) },
+      { key: 'portfolio', color: colors.portfolio, width: 1.8, dash: '', get: (r) => displayValue(r.endPortfolio, r.index, state) },
+      { key: 'epf', color: colors.epf, width: 1.8, dash: '', get: (r) => displayValue(r.endEPF, r.index, state) },
+      { key: 'debt', color: colors.debt, width: 1.6, dash: '5 4', get: (r) => displayValue(r.endDebt, r.index, state) }
     ];
 
     const visible = seriesDefs.filter(s => activeSeries[s.key]);
@@ -1133,36 +1135,36 @@
     // Grid
     yTicks.forEach(t => {
       const yy = y(t);
-      out += `<line x1="${margin.left}" y1="${yy.toFixed(1)}" x2="${W - margin.right}" y2="${yy.toFixed(1)}" stroke="#e8eeec" stroke-width="1"/>`;
-      out += `<text x="${(margin.left - 10).toFixed(1)}" y="${(yy + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="#7a8789" font-family="DM Sans, sans-serif">${escapeHtml(fmtRMShort(t))}</text>`;
+      out += `<line x1="${margin.left}" y1="${yy.toFixed(1)}" x2="${W - margin.right}" y2="${yy.toFixed(1)}" stroke="${colors.grid}" stroke-width="1"/>`;
+      out += `<text x="${(margin.left - 10).toFixed(1)}" y="${(yy + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="${colors.label}" font-family="DM Sans, sans-serif">${escapeHtml(fmtRMShort(t))}</text>`;
     });
 
     // X labels
     xTicks.forEach(a => {
       const xx = x(a);
-      out += `<line x1="${xx.toFixed(1)}" y1="${margin.top}" x2="${xx.toFixed(1)}" y2="${(margin.top + ih).toFixed(1)}" stroke="#f0f4f3" stroke-width="1"/>`;
-      out += `<text x="${xx.toFixed(1)}" y="${(H - 8).toFixed(1)}" text-anchor="middle" font-size="11" fill="#7a8789" font-family="DM Sans, sans-serif">${a}</text>`;
+      out += `<line x1="${xx.toFixed(1)}" y1="${margin.top}" x2="${xx.toFixed(1)}" y2="${(margin.top + ih).toFixed(1)}" stroke="${colors.gridV}" stroke-width="1"/>`;
+      out += `<text x="${xx.toFixed(1)}" y="${(H - 8).toFixed(1)}" text-anchor="middle" font-size="11" fill="${colors.label}" font-family="DM Sans, sans-serif">${a}</text>`;
     });
 
     // Zero line
     if (yMin < 0 && yMax > 0) {
       const y0 = y(0);
-      out += `<line x1="${margin.left}" y1="${y0.toFixed(1)}" x2="${W - margin.right}" y2="${y0.toFixed(1)}" stroke="#cfdad7" stroke-width="1"/>`;
+      out += `<line x1="${margin.left}" y1="${y0.toFixed(1)}" x2="${W - margin.right}" y2="${y0.toFixed(1)}" stroke="${colors.zero}" stroke-width="1"/>`;
     }
 
     // Retirement marker
     const retireAge = state.retireAge;
     if (retireAge >= xMin && retireAge <= xMax) {
       const xr = x(retireAge);
-      out += `<line x1="${xr.toFixed(1)}" y1="${margin.top}" x2="${xr.toFixed(1)}" y2="${(margin.top + ih).toFixed(1)}" stroke="#b9cdc8" stroke-width="1" stroke-dasharray="5 4"/>`;
-      out += `<text x="${(xr + 6).toFixed(1)}" y="${(margin.top + 12).toFixed(1)}" font-size="10" fill="#6a8a83" font-family="DM Sans, sans-serif">Retire ${retireAge}</text>`;
+      out += `<line x1="${xr.toFixed(1)}" y1="${margin.top}" x2="${xr.toFixed(1)}" y2="${(margin.top + ih).toFixed(1)}" stroke="${colors.retireLine}" stroke-width="1" stroke-dasharray="5 4"/>`;
+      out += `<text x="${(xr + 6).toFixed(1)}" y="${(margin.top + 12).toFixed(1)}" font-size="10" fill="${colors.retireText}" font-family="DM Sans, sans-serif">Retire ${retireAge}</text>`;
     }
 
     // EPF unlock marker
     if (EPF_UNLOCK_AGE >= xMin && EPF_UNLOCK_AGE <= xMax && state.currentAge < EPF_UNLOCK_AGE) {
       const xe = x(EPF_UNLOCK_AGE);
-      out += `<line x1="${xe.toFixed(1)}" y1="${margin.top}" x2="${xe.toFixed(1)}" y2="${(margin.top + ih).toFixed(1)}" stroke="#ead9a8" stroke-width="1" stroke-dasharray="4 4"/>`;
-      out += `<text x="${(xe + 6).toFixed(1)}" y="${(margin.top + 24).toFixed(1)}" font-size="10" fill="#a68a3a" font-family="DM Sans, sans-serif">EPF ${EPF_UNLOCK_AGE}</text>`;
+      out += `<line x1="${xe.toFixed(1)}" y1="${margin.top}" x2="${xe.toFixed(1)}" y2="${(margin.top + ih).toFixed(1)}" stroke="${colors.epfLine}" stroke-width="1" stroke-dasharray="4 4"/>`;
+      out += `<text x="${(xe + 6).toFixed(1)}" y="${(margin.top + 24).toFixed(1)}" font-size="10" fill="${colors.epfText}" font-family="DM Sans, sans-serif">EPF ${EPF_UNLOCK_AGE}</text>`;
     }
 
     // Series lines
@@ -1180,7 +1182,7 @@
       const pts = rows.map(r => `${x(r.age).toFixed(1)},${y(s.get(r)).toFixed(1)}`);
       const baseY = y(Math.max(yMin, 0));
       const area = `M ${pts[0]} L ${pts.slice(1).join(' L ')} L ${x(rows[rows.length-1].age).toFixed(1)},${baseY.toFixed(1)} L ${x(rows[0].age).toFixed(1)},${baseY.toFixed(1)} Z`;
-      out += `<path d="${area}" fill="#1f7a6a" fill-opacity="0.06"/>`;
+      out += `<path d="${area}" fill="${colors.netWorth}" fill-opacity="0.06"/>`;
     }
 
     // End dots
@@ -1192,7 +1194,7 @@
 
     // Hover layer
     out += `<g id="chartHover" style="display:none">
-      <line id="chartHoverLine" x1="0" y1="${margin.top}" x2="0" y2="${margin.top + ih}" stroke="#8aa5a0" stroke-width="1" stroke-dasharray="4 4"/>
+      <line id="chartHoverLine" x1="0" y1="${margin.top}" x2="0" y2="${margin.top + ih}" stroke="${colors.hoverLine}" stroke-width="1" stroke-dasharray="4 4"/>
       <g id="chartHoverDots"></g>
     </g>`;
 
@@ -1430,6 +1432,7 @@
 
       const xForAge = meta.margin.left + ((nearest.age - meta.xMin) / Math.max(1, meta.xMax - meta.xMin)) * meta.iw;
       const yForVal = (val) => meta.margin.top + meta.ih - ((val - meta.yMin) / (meta.yMax - meta.yMin)) * meta.ih;
+      const colors = chartColors();
 
       const hover = svg.querySelector('#chartHover');
       const hoverLine = svg.querySelector('#chartHoverLine');
@@ -1441,15 +1444,15 @@
         const visible = meta.seriesDefs.filter(s => activeSeries[s.key]);
         hoverDots.innerHTML = visible.map(s => {
           const val = s.get(nearest);
-          return `<circle cx="${xForAge.toFixed(1)}" cy="${yForVal(val).toFixed(1)}" r="4" fill="${s.color}" stroke="#fff" stroke-width="1.5"/>`;
+          return `<circle cx="${xForAge.toFixed(1)}" cy="${yForVal(val).toFixed(1)}" r="4" fill="${s.color}" stroke="${colors.surface}" stroke-width="1.5"/>`;
         }).join('');
       }
 
       const series = [
-        { key: 'netWorth', label: 'Net worth', color: '#1f7a6a' },
-        { key: 'portfolio', label: 'Portfolio', color: '#4a84c4' },
-        { key: 'epf', label: 'EPF', color: '#d39a2a' },
-        { key: 'debt', label: 'Debt', color: '#d06a6a' }
+        { key: 'netWorth', label: 'Net worth', color: colors.netWorth },
+        { key: 'portfolio', label: 'Portfolio', color: colors.portfolio },
+        { key: 'epf', label: 'EPF', color: colors.epf },
+        { key: 'debt', label: 'Debt', color: colors.debt }
       ].filter(s => activeSeries[s.key]);
 
       const d = (v) => displayValue(v, nearest.index, meta.state);
@@ -1480,11 +1483,11 @@
           </div>
         `).join('')}
         <div class="cht-row">
-          <span class="cht-label"><span class="cht-dot" style="background:#7a8f6a"></span>Available after debt</span>
+          <span class="cht-label"><span class="cht-dot" style="background:${colors.cash}"></span>Available after debt</span>
           <span class="cht-val">${escapeHtml(fmtRM(availableAfterDebt))}</span>
         </div>
         <div class="cht-row">
-          <span class="cht-label"><span class="cht-dot" style="background:#7a8f6a"></span>Available / month (${escapeHtml(availableSource)})</span>
+          <span class="cht-label"><span class="cht-dot" style="background:${colors.cash}"></span>Available / month (${escapeHtml(availableSource)})</span>
           <span class="cht-val">${escapeHtml(fmtRM(availableAfterDebtMonthly))}</span>
         </div>
         ${nearest.withdrawal === 0 ? `<div class="cht-note">No withdrawal at this age — available based on accessible pool (${escapeHtml(availableSource)}${nearest.epfUnlocked ? '' : ', EPF locked until 55'}).</div>` : ''}
@@ -1638,6 +1641,88 @@
     renderSummary(state, sim, solver);
     renderChart(state, sim);
     renderTable(state, sim);
+  }
+
+  // --------------------------------------------------
+  // Theme (light / dark)
+  // --------------------------------------------------
+  const THEME_STORAGE_KEY = 'retirement-forecast-theme';
+
+  function storedTheme() {
+    try {
+      const v = localStorage.getItem(THEME_STORAGE_KEY);
+      return (v === 'dark' || v === 'light') ? v : null;
+    } catch (e) { return null; }
+  }
+
+  function systemTheme() {
+    return (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+
+  function applyTheme(theme, persist) {
+    document.documentElement.dataset.theme = theme;
+    const dark = theme === 'dark';
+    if (ui.themeToggle) {
+      ui.themeToggle.setAttribute('aria-pressed', String(dark));
+      ui.themeToggle.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
+      ui.themeToggle.title = dark ? 'Switch to light mode' : 'Switch to dark mode';
+    }
+    if (persist) {
+      try { localStorage.setItem(THEME_STORAGE_KEY, theme); } catch (e) { /* storage unavailable */ }
+    }
+  }
+
+  function initTheme() {
+    // The inline script in <head> already set data-theme (saved choice, else system).
+    const initial = document.documentElement.dataset.theme;
+    applyTheme(initial === 'dark' || initial === 'light' ? initial : (storedTheme() || systemTheme()), false);
+
+    if (ui.themeToggle) {
+      ui.themeToggle.addEventListener('click', () => {
+        const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+        applyTheme(next, true);
+        recalc(); // re-render the chart with the new theme's colours
+      });
+    }
+
+    // Follow system changes until the user makes an explicit choice.
+    if (window.matchMedia) {
+      const mq = window.matchMedia('(prefers-color-scheme: dark)');
+      const onSystemChange = (e) => {
+        if (!storedTheme()) {
+          applyTheme(e.matches ? 'dark' : 'light', false);
+          recalc();
+        }
+      };
+      if (mq.addEventListener) mq.addEventListener('change', onSystemChange);
+      else if (mq.addListener) mq.addListener(onSystemChange);
+    }
+  }
+
+  function cssVar(name, fallback) {
+    const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    return v || fallback;
+  }
+
+  // Colours for the SVG chart, read from the active theme's CSS tokens.
+  function chartColors() {
+    return {
+      netWorth: cssVar('--series-net', '#1f7a6a'),
+      portfolio: cssVar('--series-inv', '#4a84c4'),
+      epf: cssVar('--series-epf', '#d39a2a'),
+      debt: cssVar('--series-debt', '#d06a6a'),
+      cash: cssVar('--series-cash', '#7a9a6a'),
+      grid: cssVar('--chart-grid', '#e8eeec'),
+      gridV: cssVar('--chart-grid-v', '#f0f4f3'),
+      label: cssVar('--chart-label', '#7a8789'),
+      zero: cssVar('--chart-zero', '#cfdad7'),
+      retireLine: cssVar('--chart-retire-line', '#b9cdc8'),
+      retireText: cssVar('--chart-retire-text', '#6a8a83'),
+      epfLine: cssVar('--chart-epf-line', '#ead9a8'),
+      epfText: cssVar('--chart-epf-text', '#a68a3a'),
+      hoverLine: cssVar('--chart-hover-line', '#8aa5a0'),
+      surface: cssVar('--surface', '#ffffff')
+    };
   }
 
   function bindEvents() {
@@ -1875,6 +1960,7 @@
 
     debts = makeDefaultDebts();
     renderDebts();
+    initTheme();
     syncInflationUI();
     syncCapUI();
     syncTableGroupUI();

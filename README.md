@@ -20,6 +20,7 @@ never sent anywhere. All calculations happen locally in JavaScript.
 - **Models EPF lock-in**: EPF is tracked separately and only becomes part of the spendable (accessible) pool from age 55.
 - **Optional withdrawal cap**: limit monthly spending from a chosen age, when available/month exceeds the cap, or either — as a fixed nominal amount or inflation-adjusted.
 - **Inflation-aware display**: switch between nominal RM and today's RM from the fixed toggle at the top-right of the page (the inflation rate is editable there when Today's RM is selected).
+- **Light / dark mode**: use the sun/moon toggle next to the Nominal/Today's RM switch (top-right). It follows your system preference by default, and your choice is remembered in the browser (`localStorage`) across visits. Printing always uses the light theme.
 
 ## How the calculations work
 
