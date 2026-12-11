@@ -269,6 +269,8 @@ body {
   background: var(--bg);
   min-height: 100vh;
   overflow-x: hidden;
+  /* `clip` doesn't create a scroll container, so position:sticky on the header pill keeps working (hidden above is the fallback) */
+  overflow-x: clip;
 }
 
 button, input, select {
@@ -1161,11 +1163,15 @@ input[type="number"] {
   .header-top {
     flex-wrap: wrap;
   }
-  /* In-flow on small screens so the fixed pill doesn't cover the title */
+  /* Sticky on small screens: in-flow above the title at load (no overlap), then pinned to the top while scrolling */
   .header-display-toggle {
-    position: static;
-    margin-left: 0;
-    margin-top: 10px;
+    position: -webkit-sticky;
+    position: sticky;
+    top: 12px;
+    z-index: 120;
+    width: fit-content;
+    max-width: 100%;
+    margin: 0 0 12px;
   }
   .header-lead {
     padding-left: 0;

@@ -23,7 +23,7 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%231f7a6a'/%3E%3Cpath d='M4 17l4.5-4.5L12 16l6-7' stroke='white' stroke-width='1.8' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <!-- Bump the ?v= numbers whenever style.css / script.js change, so browsers never pair a new page with stale cached assets. -->
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
   <div class="page-bg" aria-hidden="true">
@@ -32,6 +32,24 @@
   </div>
 
   <div class="app">
+    <!-- Fixed on desktop; sticky at the top while scrolling on small screens (direct child of .app so stickiness spans the page) -->
+    <div class="display-toggle header-display-toggle">
+      <span class="display-toggle-label">Values:</span>
+      <div class="segmented" role="radiogroup" aria-label="Display values">
+        <button type="button" class="segmented-btn active" data-display="nominal" role="radio" aria-checked="true">Nominal</button>
+        <button type="button" class="segmented-btn" data-display="real" role="radio" aria-checked="false">Today's RM</button>
+      </div>
+      <button type="button" class="theme-toggle" id="themeToggle" aria-pressed="false" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="17" height="17" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/></svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </button>
+      <label class="header-inflation hidden" id="headerInflationWrap">
+        <span class="header-inflation-label">Inflation</span>
+        <input type="number" id="inflationRate" min="0" max="15" step="0.1" value="3">
+        <span class="header-inflation-unit">% p.a.</span>
+      </label>
+    </div>
+
     <header class="site-header">
       <div class="header-top">
         <div class="brand">
@@ -45,22 +63,6 @@
             <p class="eyebrow">Personal finance planner</p>
             <h1>Retirement Forecast</h1>
           </div>
-        </div>
-        <div class="display-toggle header-display-toggle">
-          <span class="display-toggle-label">Values:</span>
-          <div class="segmented" role="radiogroup" aria-label="Display values">
-            <button type="button" class="segmented-btn active" data-display="nominal" role="radio" aria-checked="true">Nominal</button>
-            <button type="button" class="segmented-btn" data-display="real" role="radio" aria-checked="false">Today's RM</button>
-          </div>
-          <button type="button" class="theme-toggle" id="themeToggle" aria-pressed="false" aria-label="Switch to dark mode" title="Switch to dark mode">
-            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="17" height="17" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/></svg>
-            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
-          </button>
-          <label class="header-inflation hidden" id="headerInflationWrap">
-            <span class="header-inflation-label">Inflation</span>
-            <input type="number" id="inflationRate" min="0" max="15" step="0.1" value="3">
-            <span class="header-inflation-unit">% p.a.</span>
-          </label>
         </div>
       </div>
       <p class="header-lead">Estimate your financial path, see how long your money lasts, and find out how much longer you may need to work. <span class="muted">All calculations run in your browser.</span></p>
