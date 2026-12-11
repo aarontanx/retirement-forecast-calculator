@@ -62,7 +62,7 @@ Clicking **Reset example** restores these:
 | Retirement age | 55 |
 | Plan until age | 90 |
 | Current portfolio / EPF | RM 1,000,000 / RM 750,000 |
-| Annual additions (portfolio / EPF) | RM 24,000 / RM 12,000 |
+| Annual additions (portfolio / EPF) | RM 120,000 / RM 60,000 |
 | Growth rates (portfolio / EPF) | 5% / 5% p.a. |
 | Contributions & growth start | Current age + 1 (year 1) |
 | Withdrawal rate / timing | 4% of accessible pool / after retirement only |
