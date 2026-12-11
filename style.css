@@ -530,7 +530,8 @@ input[type="number"] {
   outline: none;
   border-color: var(--focus-border);
   box-shadow: 0 0 0 3px var(--focus-ring);
-  background: var(--input-focus-bg);
+  /* background-color, not the shorthand: `background:` would reset the select chevron's repeat/position and tile arrows everywhere on focus */
+  background-color: var(--input-focus-bg);
 }
 .field select {
   padding-right: 34px;
